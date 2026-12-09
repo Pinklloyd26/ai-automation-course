@@ -165,9 +165,13 @@ def autofit(worksheet):
         worksheet.column_dimensions[column[0].column_letter].width = min(width + 2, 60)
 
 
-def main():
+def clean_data():
+    """Run every cleaning step. Returns the clean table and the issues log.
+
+    Kept separate from main() so other scripts (like compare_sales.py) can reuse it.
+    """
+    issues.clear()  # start a fresh log each time this runs
     df = load()
-    rows_in = len(df)
 
     strip_spaces(df)
     standardise_spelling(df)
@@ -184,6 +188,12 @@ def main():
     flagged = issues_log[issues_log["Action"] == "Flagged"]
     flag_notes = flagged.groupby("CSV line")["Note"].agg("; ".join)
     df["Needs review"] = df["CSV line"].map(flag_notes).fillna("")
+    return df, issues_log
+
+
+def main():
+    rows_in = len(load())
+    df, issues_log = clean_data()
 
     summaries = {
         "Revenue by region": summarise(df, "Region"),
