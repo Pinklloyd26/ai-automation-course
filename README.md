@@ -20,7 +20,6 @@ In a terminal (PowerShell):
 
 ```powershell
 .\.venv\Scripts\Activate.ps1           # switch on the course environment
-python scripts\hello_automation.py     # check everything works
 pip install <package>                  # add anything the course asks for
 pip freeze > requirements.txt          # record what you've installed
 ```
