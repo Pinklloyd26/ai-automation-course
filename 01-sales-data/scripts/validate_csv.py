@@ -1,8 +1,8 @@
 """Validate one CSV file against a trusted one, and say what kind of difference each one is.
 
 Usage (from the course folder):
-    python scripts\\validate_csv.py                                   (uses the course files)
-    python scripts\\validate_csv.py data\\messy_sales.csv data\\sales.csv --key Order_ID
+    python 01-sales-data\\scripts\\validate_csv.py   (uses the course files)
+    python 01-sales-data\\scripts\\validate_csv.py 01-sales-data\\data\\messy_sales.csv 01-sales-data\\data\\sales.csv --key Order_ID
 
 The first file is the one being checked; the second is the trusted reference.
 It works on any two CSVs that share a key column (an ID that identifies each row).

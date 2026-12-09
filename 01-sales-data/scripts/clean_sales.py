@@ -1,6 +1,6 @@
 """Clean up messy_sales.csv, log every change, and summarise the results.
 
-Run it from the course folder:  python scripts\\clean_sales.py
+Run it from the course folder:  python 01-sales-data\\scripts\\clean_sales.py
 It creates output\\sales_report.xlsx with three tabs: Clean data, Issues log, Summary.
 
 The rule throughout: FIX what we can fix safely, FLAG what needs a human,

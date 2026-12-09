@@ -4,12 +4,23 @@ Workspace for the course on 9 December 2026.
 
 ## Folders
 
-| Folder       | What goes in it                                  |
-|--------------|--------------------------------------------------|
-| `notebooks/` | Jupyter notebooks for trying things step by step |
-| `scripts/`   | Finished `.py` scripts you can run again          |
-| `data/`      | Input files (CSV, Excel and so on)               |
-| `output/`    | Anything your scripts produce (not committed)    |
+One shared Python environment (`.venv`), with a folder for each course task.
+
+| Folder           | What's in it                                                         |
+|------------------|----------------------------------------------------------------------|
+| `00-scratch/`    | Scratchpad notebook and a hello-world script to test things work     |
+| `01-sales-data/` | Morning task: clean, validate and compare sales data, plus dashboard |
+
+Each task folder has the same layout:
+
+| Subfolder  | What goes in it                                |
+|------------|------------------------------------------------|
+| `data/`    | Input files (CSV, Excel and so on)             |
+| `scripts/` | The `.py` scripts for that task                |
+| `output/`  | Anything the scripts produce (not committed)   |
+| `README.md`| What the task is and how to run it             |
+
+For a new task, add the next numbered folder (e.g. `02-...`) with the same layout.
 
 ## Getting started
 

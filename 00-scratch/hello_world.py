@@ -1,4 +1,4 @@
-"""A simple test script. Run it with:  python scripts\hello_world.py"""
+"""A simple test script. Run it with:  python 00-scratch\hello_world.py"""
 import sys
 
 print("Hello, world!")

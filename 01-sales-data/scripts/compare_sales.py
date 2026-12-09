@@ -1,6 +1,6 @@
 """Check our cleaned sales data against the trusted version (a reconciliation).
 
-Run it from the course folder:  python scripts\\compare_sales.py
+Run it from the course folder:  python 01-sales-data\\scripts\\compare_sales.py
 It cleans data\\messy_sales.csv (using clean_sales.py), compares the result with
 data\\sales.csv order by order and cell by cell, and saves output\\comparison_report.xlsx.
 Neither CSV file is changed.

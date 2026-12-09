@@ -1,6 +1,6 @@
 """Build an HTML dashboard of the sales figures and the data quality checks.
 
-Run it from the course folder:  python scripts\\build_dashboard.py
+Run it from the course folder:  python 01-sales-data\\scripts\\build_dashboard.py
 Then open output\\dashboard.html in a browser (double-click it).
 
 The page is a single self-contained file: the charts are drawn as SVG by this script,
