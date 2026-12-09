@@ -1,0 +1,11 @@
+# Data handling
+pandas
+openpyxl
+# Web / APIs
+requests
+python-dotenv
+# Notebooks
+jupyter
+ipykernel
+# Automation helpers
+schedule
