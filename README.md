@@ -10,6 +10,7 @@ One shared Python environment (`.venv`), with a folder for each course task.
 |------------------|----------------------------------------------------------------------|
 | `00-scratch/`    | Scratchpad notebook and a hello-world script to test things work     |
 | `01-sales-data/` | Morning task: clean, validate and compare sales data, plus dashboard |
+| `02-automation-design/` | Afternoon task: spec an automation before building it         |
 
 Each task folder has the same layout:
 
