@@ -12,6 +12,7 @@ One shared Python environment (`.venv`), with a folder for each course task.
 | `01-sales-data/` | Morning task: clean, validate and compare sales data, plus dashboard |
 | `02-automation-design/` | Afternoon task: spec an automation before building it         |
 | `03-weather-forecast/`  | Script: 7-day weather forecast for a location you type in      |
+| `04-tvmaze/`     | Web app: search any TV show on TVmaze for cast, ratings, episodes |
 
 Each task folder has the same layout:
 

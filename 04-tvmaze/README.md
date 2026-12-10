@@ -1,0 +1,58 @@
+# 04 · Showfinder (TVmaze)
+
+Search for any TV show and see its details in a web page: poster, cast, ratings,
+every episode and more. Data comes from [TVmaze](https://www.tvmaze.com/api) (free, no key needed).
+
+```powershell
+python 04-tvmaze\scripts\tvmaze_app.py
+```
+
+Your browser opens at `http://127.0.0.1:8000`. Leave the terminal running while you use the app, and press **Ctrl+C** in the terminal to stop it.
+Options: `--port 8001` if 8000 is taken (it also tries the next few ports itself), `--no-browser`.
+
+TVmaze only lists **TV shows**, so films won't be found.
+
+## What it does
+
+| Feature | Notes |
+|---|---|
+| Search as you type | Suggestions with posters after a short pause in typing. Use the arrow keys and Enter, or click. Press `/` anywhere to jump to the search box. |
+| "Not the one you meant?" | Enter opens the best match straight away and lists the other matches above it (e.g. *The Odyssey* 1997 or 1992). |
+| Show page | Backdrop image, poster (tilts with the mouse), status, network, schedule, genres, an animated rating ring, and links to TVmaze, IMDb and the official site. |
+| Poster colours | The page's highlight colour is taken from each show's poster. |
+| Next episode | A live countdown for shows still airing, shown in your local time. |
+| At a glance | Seasons, episodes, total watch time, average episode rating, best season and top episode. |
+| Binge planner | A slider for episodes a day, showing the date you'd finish. |
+| Cast | Hover over an actor to see their character. Voice actors show their first few parts plus a count of the rest. The key crew is listed underneath. |
+| Episode ratings heatmap | Every episode, coloured by its rating, with highest and lowest marked. Click a cell for details. |
+| Episodes | Season tabs, with episode cards. Click a card for a pop-up, then use the arrow keys for previous and next. |
+| Gallery | Posters and backgrounds, opened full size with arrow-key navigation. |
+| Remembers | Recently viewed shows on the home page. The address (`?show=82`) can be bookmarked, and Back works. |
+
+Light and dark mode follow your computer's setting. Animations are switched off if you've
+asked Windows for reduced motion.
+
+## How it's built
+
+The app keeps data, logic and output separate:
+
+| File | Job |
+|---|---|
+| `scripts/tvmaze_client.py` | **Data and logic.** Calls TVmaze, caches replies for an hour, and turns the raw replies into tidy data. It works out stats such as watch time, the best and worst episodes and season averages. |
+| `scripts/tvmaze_app.py` | **Server.** A small web server (Python standard library only) that serves the page and answers `/api/search?q=` and `/api/show?id=`. |
+| `web/index.html`, `styles.css`, `app.js` | **Output.** The page itself: plain HTML, CSS and JavaScript, with no frameworks and no build step. |
+
+There's nothing to install; it only uses the Python standard library.
+
+**Why a Python server and not just a web page?** It keeps the Python doing the real work. It
+fetches a whole show (details, cast, crew, episodes and images) in **one** TVmaze call and
+trims it down. It also caches replies, which keeps within TVmaze's limit of about 20 calls
+per 10 seconds.
+
+**Safety:**
+- The server only listens on this computer (127.0.0.1).
+- Text from TVmaze is always shown as plain text, never as HTML.
+- Images are only loaded from TVmaze's image server.
+- The server sends a Content Security Policy, so the page can only run its own script.
+
+TVmaze's data is licensed CC BY-SA, and the page footer credits it.

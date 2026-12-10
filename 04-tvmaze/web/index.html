@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showfinder</title>
+<link rel="stylesheet" href="styles.css">
+<script src="app.js" defer></script>
+</head>
+<body class="is-home">
+
+<!-- The show's backdrop image fades in behind everything -->
+<div class="backdrop" id="backdrop" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="./" id="brand">Show<span>finder</span></a>
+
+  <div class="home-intro">
+    <h1>What are you watching?</h1>
+    <p>Search any TV show for its cast, ratings, every episode and more.</p>
+  </div>
+
+  <form class="search" id="search-form" role="search" autocomplete="off">
+    <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="search" placeholder="Search for a TV show…" aria-label="Search for a TV show"
+           role="combobox" aria-expanded="false" aria-controls="suggestions" aria-autocomplete="list">
+    <kbd class="search-hint" title="Press / to search">/</kbd>
+    <ul class="suggestions" id="suggestions" role="listbox" aria-label="Matching shows" hidden></ul>
+  </form>
+
+  <div class="home-extras">
+    <div class="chips" id="examples" aria-label="Try one of these"></div>
+    <div class="recent" id="recent" hidden>
+      <h2>Recently viewed</h2>
+      <div class="recent-row" id="recent-row"></div>
+    </div>
+  </div>
+</header>
+
+<main id="main" aria-live="polite"></main>
+
+<footer class="footer">
+  Show data and images from <a href="https://www.tvmaze.com/" rel="noopener noreferrer" target="_blank">TVmaze</a>,
+  licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener noreferrer" target="_blank">CC BY-SA</a>.
+</footer>
+
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+<dialog class="episode-dialog" id="episode-dialog" aria-label="Episode details"></dialog>
+<dialog class="lightbox" id="lightbox" aria-label="Image viewer"></dialog>
+
+</body>
+</html>
