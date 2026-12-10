@@ -39,6 +39,7 @@ The app keeps data, logic and output separate:
 | File | Job |
 |---|---|
 | `scripts/tvmaze_client.py` | **Data and logic.** Calls TVmaze, caches replies for an hour, and turns the raw replies into tidy data. It works out stats such as watch time, the best and worst episodes and season averages. |
+| `scripts/tvmaze_lookup.py` | **Standalone exercise.** A short command-line script, separate from the app, that looks up one show using `requests.get()` and shows each step of the API call. It prints the request URL, the status code and timing, and every value next to the JSON path it came from. Run it with `python 04-tvmaze/scripts/tvmaze_lookup.py "the odyssey"`, and add `--raw` to see the JSON exactly as TVmaze sent it. |
 | `scripts/tvmaze_app.py` | **Server.** A small web server (Python standard library only) that serves the page and answers `/api/search?q=` and `/api/show?id=`. |
 | `web/index.html`, `styles.css`, `app.js` | **Output.** The page itself: plain HTML, CSS and JavaScript, with no frameworks and no build step. |
 
