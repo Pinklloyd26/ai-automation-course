@@ -6,24 +6,21 @@ data\\sales.csv order by order and cell by cell, and saves output\\comparison_re
 Neither CSV file is changed.
 """
 from numbers import Number
-from pathlib import Path
 
 import pandas as pd
 
-from clean_sales import autofit, clean_data
+from clean_sales import clean_data, load_messy_sales
+from sales_common import OUTPUT_DIR, TRUSTED_CSV, add_revenue, open_workbook
 
-ROOT = Path(__file__).resolve().parent.parent
-TRUSTED = ROOT / "data" / "sales.csv"
-OUTPUT = ROOT / "output" / "comparison_report.xlsx"
+OUTPUT = OUTPUT_DIR / "comparison_report.xlsx"
 
 # The columns we check. Revenue isn't here: it's worked out from Quantity and Unit_Price.
 COMPARE_COLUMNS = ["Date", "Region", "Salesperson", "Product", "Category", "Quantity", "Unit_Price"]
 
 
 def load_trusted():
-    df = pd.read_csv(TRUSTED, parse_dates=["Date"])
-    df["Revenue"] = (df["Quantity"] * df["Unit_Price"]).round(2)
-    return df
+    """Read the trusted sales file and add its Revenue column."""
+    return add_revenue(pd.read_csv(TRUSTED_CSV, parse_dates=["Date"]))
 
 
 def same(a, b):
@@ -51,7 +48,7 @@ def compare():
 
     Kept separate from main() so other scripts (like build_dashboard.py) can reuse it.
     """
-    ours, issues = clean_data()
+    ours, issues = clean_data(load_messy_sales())
     ours["Date"] = pd.to_datetime(ours["Date"])
     trusted = load_trusted()
 
@@ -116,6 +113,7 @@ def compare():
     fixes = issues[issues["Action"] == "Fixed"][["Order_ID", "Column", "Original", "Cleaned", "Note"]].copy()
 
     def check_fix(row):
+        """Say whether one automatic fix gave the same value as the trusted file."""
         if row["Order_ID"] not in in_both:
             return "Can't check - order not in trusted data"
         ok = same(ours_by_id.at[row["Order_ID"], row["Column"]],
@@ -161,19 +159,17 @@ def compare():
 
 
 def main():
+    """Run the comparison, save the Excel report and print the results."""
     results = compare()
     scorecard, orders, differences = results["scorecard"], results["orders"], results["differences"]
     fixes, region = results["fixes"], results["region"]
 
-    OUTPUT.parent.mkdir(exist_ok=True)
-    with pd.ExcelWriter(OUTPUT, engine="openpyxl") as writer:
+    with open_workbook(OUTPUT) as writer:
         scorecard.to_excel(writer, sheet_name="Scorecard", index=False)
         orders.to_excel(writer, sheet_name="Order check", index=False)
         differences.to_excel(writer, sheet_name="Cell differences", index=False)
         fixes.to_excel(writer, sheet_name="Fix check", index=False)
         region.to_excel(writer, sheet_name="Revenue by region", index=False)
-        for sheet in writer.sheets.values():
-            autofit(sheet)
 
     print("SCORECARD\n" + scorecard.to_string(index=False, header=False))
     print("\nORDERS THAT DON'T MATCH\n"

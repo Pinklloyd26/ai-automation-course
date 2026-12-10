@@ -8,22 +8,20 @@ so it needs no internet connection and nothing extra installed. Neither CSV is c
 """
 from datetime import datetime
 from html import escape
-from pathlib import Path
 
 import pandas as pd
 
 from compare_sales import compare, load_trusted
+from sales_common import MESSY_CSV, OUTPUT_DIR, TRUSTED_CSV
 from validate_csv import validate
 
-ROOT = Path(__file__).resolve().parent.parent
-MESSY = ROOT / "data" / "messy_sales.csv"
-TRUSTED = ROOT / "data" / "sales.csv"
-OUTPUT = ROOT / "output" / "dashboard.html"
+OUTPUT = OUTPUT_DIR / "dashboard.html"
 
 W = 520  # chart width in SVG units; charts scale to fit their card
 
 
 def money(value, pence=True):
+    """Format a number as pounds: £1,234.50, or £1,235 with pence=False."""
     return f"£{value:,.2f}" if pence else f"£{value:,.0f}"
 
 
@@ -135,6 +133,7 @@ def diverging_chart(labels, values, tips):
 
 
 def table(df, money_columns=()):
+    """Turn a table into HTML, showing the given columns as money."""
     df = df.copy()
     for col in money_columns:
         df[col] = pd.to_numeric(df[col], errors="coerce").map(lambda v: "" if pd.isna(v) else money(v))
@@ -142,20 +141,23 @@ def table(df, money_columns=()):
 
 
 def card(title, subtitle, body, wide=False):
+    """A dashboard panel with a title, a subtitle and any content (a chart or table)."""
     return (f'<section class="card{" wide" if wide else ""}"><h3>{escape(title)}</h3>'
             f'<p class="sub">{escape(subtitle)}</p>{body}</section>')
 
 
 def tile(label, value, note="", hero=False):
+    """A headline-number box; hero=True makes it double size."""
     return (f'<div class="tile{" hero" if hero else ""}"><div class="tile-label">{escape(label)}</div>'
             f'<div class="tile-value">{escape(value)}</div>'
             f'{f"<div class=tile-note>{note}</div>" if note else ""}</div>')
 
 
 def main():
+    """Gather the figures, draw the charts and write the dashboard HTML file."""
     trusted = load_trusted()
     checks = compare()
-    raw = validate(MESSY, TRUSTED, "Order_ID")
+    raw = validate(MESSY_CSV, TRUSTED_CSV, "Order_ID")
 
     # --- Sales figures (from the trusted data) ---------------------------------------
     revenue = trusted["Revenue"].sum()
@@ -165,11 +167,13 @@ def main():
     period = f"{first.day}–{last.day} {last:%B %Y}"  # e.g. 1–10 September 2026
 
     def grouped(column):
+        """Revenue, orders and units for each value in a column, highest revenue first."""
         g = trusted.groupby(column).agg(Revenue=("Revenue", "sum"), Orders=("Order_ID", "count"),
                                         Units=("Quantity", "sum"))
         return g.sort_values("Revenue", ascending=False)
 
     def sales_bars(column):
+        """A revenue bar chart for one column, e.g. Region."""
         g = grouped(column)
         return hbar_chart(list(g.index), list(g["Revenue"]), [money(v) for v in g["Revenue"]],
                           [f"{k}: {money(r['Revenue'])} from {r['Orders']} orders, {r['Units']} units"

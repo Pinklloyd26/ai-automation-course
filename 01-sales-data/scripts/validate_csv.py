@@ -9,30 +9,21 @@ It works on any two CSVs that share a key column (an ID that identifies each row
 Neither file is changed. Saves output\\validation_report.xlsx.
 """
 import argparse
-from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "output" / "validation_report.xlsx"
-DATE_FORMATS = ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"]  # UK data, so the day comes first
+from sales_common import MESSY_CSV, OUTPUT_DIR, TRUSTED_CSV, open_workbook, parse_date
+
+OUTPUT = OUTPUT_DIR / "validation_report.xlsx"
 
 
 def as_number(text):
+    """Read text like '£1,234.50' as a number. Returns None if it isn't one."""
     try:
         return float(text.replace("£", "").replace(",", ""))
     except ValueError:
         return None
 
-
-def as_date(text):
-    for fmt in DATE_FORMATS:
-        try:
-            return datetime.strptime(text, fmt).date()
-        except ValueError:
-            pass
-    return None
 
 
 def classify(checked, trusted):
@@ -51,7 +42,7 @@ def classify(checked, trusted):
     num_a, num_b = as_number(a), as_number(b)
     if num_a is not None and num_b is not None and abs(num_a - num_b) < 0.005:
         return "Number format"
-    date_a, date_b = as_date(a), as_date(b)
+    date_a, date_b = parse_date(a), parse_date(b)
     if date_a is not None and date_a == date_b:
         return "Date format"
     return "Different value"
@@ -139,26 +130,22 @@ def validate(checked_path, trusted_path, key):
 
 
 def main():
+    """Read the file names from the command line, then validate, save and print the results."""
     parser = argparse.ArgumentParser(description="Validate a CSV file against a trusted one.")
-    parser.add_argument("checked", nargs="?", default=ROOT / "data" / "messy_sales.csv",
+    parser.add_argument("checked", nargs="?", default=MESSY_CSV,
                         help="the CSV file to check")
-    parser.add_argument("trusted", nargs="?", default=ROOT / "data" / "sales.csv",
+    parser.add_argument("trusted", nargs="?", default=TRUSTED_CSV,
                         help="the trusted CSV file to check against")
     parser.add_argument("--key", default="Order_ID", help="the column that identifies each row")
     args = parser.parse_args()
 
     results = validate(args.checked, args.trusted, args.key)
 
-    OUTPUT.parent.mkdir(exist_ok=True)
-    with pd.ExcelWriter(OUTPUT, engine="openpyxl") as writer:
+    with open_workbook(OUTPUT) as writer:
         results["summary"].to_excel(writer, sheet_name="Summary", index=False)
         results["row_issues"].to_excel(writer, sheet_name="Row problems", index=False)
         results["differences"].to_excel(writer, sheet_name="Cell differences", index=False)
         results["by_type"].to_excel(writer, sheet_name="Difference types", index=False)
-        for sheet in writer.sheets.values():
-            for column in sheet.columns:
-                width = max(len(str(c.value)) if c.value is not None else 0 for c in column)
-                sheet.column_dimensions[column[0].column_letter].width = min(width + 2, 60)
 
     print("SUMMARY\n" + results["summary"].to_string(index=False, header=False))
     print("\nROW PROBLEMS\n" + results["row_issues"].to_string(index=False))
