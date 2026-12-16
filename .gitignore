@@ -3,3 +3,6 @@ __pycache__/
 .ipynb_checkpoints/
 .env
 output/
+
+# QA course materials: personal reference only, never pushed (copyright QA)
+course-resources/
