@@ -50,6 +50,36 @@ Design change: no OneDrive on this PC, so a folder-watching flow wasn't possible
 | Changing config changes the email, no code change | ⬜ Not tested | e.g. `--minimum-rating 8.5`: expect fewer rows |
 | Flow turned off: script reports it | ⬜ Not tested | Turn the flow off, run, expect an HTTP 4xx error and exit 1; then turn it back on |
 
+## Run 3: TV briefing (watchlist, TV guide, hidden gems, calendar buttons)
+
+Design change during this run: the first version had the flow create calendar events automatically (tested: 3 events first run, 0 duplicates on a re-run, nothing recorded when the flow rejected the request). It was replaced **before it ever ran against the real flow**, because adding events to a calendar without asking is a poor experience and unsafe for testing. Now each upcoming episode has an "Add to Outlook" button the reader chooses to click.
+
+### Tested against a fake local flow (the real flow was not called)
+
+| Scenario | Expected | Actual | Result |
+|---|---|---|---|
+| Normal run | Payload matches the flow schema, `calendar_events` empty, subject built by Python | Keys match, `calendar_events: []`, subject `Your TV briefing: 2 of your shows are on this week · 52 comedy shows rated 8+` | ✅ Pass |
+| Calendar buttons | One "Add to Outlook" + Google link per future watchlist episode, pre-filled correctly | 6 buttons. Links decode to the right title, UTC start/end (start + runtime), channel and summary. Longest link 788 characters | ✅ Pass |
+| `calendar_buttons: false` | No buttons | None in the email | ✅ Pass |
+| `calendar_buttons: "yes"` / old `add_to_calendar` setting | Clear message | Both rejected with a plain-English error | ✅ Pass |
+| Watchlist name TVmaze doesn't know | Listed as not found, WARNING logged, run continues | `Not found on TVmaze: "zzqq no such show"` | ✅ Pass |
+| Watchlist entry as a TVmaze ID (83) | Exact show used | The Simpsons | ✅ Pass |
+| Show between seasons / special with no episode number | Friendly text, no crash | `No new episodes announced yet - last on 21 Oct 2026`; `S22 special` | ✅ Pass |
+| Invalid briefing settings (days_ahead 0, watchlist as text, country `GBR`, add_to_calendar `"yes"`, `[true]`, hidden_gems 50, missing setting) | Each rejected with a clear message | All 7 rejected | ✅ Pass |
+| Config without a briefing block (`config.scifi.json`) | Works as before | Exit 0, plain results | ✅ Pass |
+
+### Real flow (2026-12-16 14:34)
+
+Flow first reduced to two steps (trigger → Send an email). The calendar loop that had been saved in the previous round was deleted before any real run, so it never executed.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Email arrives with the new subject and briefing sections | ✅ Pass | Terminal `Sent: to Power Automate (HTTP 202)`. Email shows the header, 3 tiles (2 / 6 / 52), Your shows with 6 Add to Outlook buttons, Best of GB TV, then the rest |
+| Layout fix: "When" dates on one line | ✅ Pass (preview) | The highlighted dates wrapped in Outlook. Fixed with `white-space:nowrap`; all 12 date cells checked in the HTML. To confirm in Outlook on the next real run |
+| Nothing appears in the calendar on its own | ⬜ | Expected: the flow has no calendar step |
+| "Add to Outlook" opens a pre-filled event with the right UK time; saving adds it, closing doesn't | ⬜ | |
+| "or Google Calendar" opens a pre-filled event | ⬜ | |
+
 ### Issues found in Run 2
 
 | # | Issue found | Impact | How it was resolved |

@@ -7,5 +7,13 @@
   "include_unrated": false,
   "output_folder": "output",
   "output_file": "results.txt",
-  "send_to_flow": true
+  "send_to_flow": true,
+  "briefing": {
+    "watchlist": ["Strictly Come Dancing", "The Last Leg", "QI", "Would I Lie to You?", "Gogglebox", "Taskmaster", "Slow Horses"],
+    "days_ahead": 7,
+    "calendar_buttons": true,
+    "tv_guide_country": "GB",
+    "tv_guide_picks": 6,
+    "hidden_gems": 5
+  }
 }

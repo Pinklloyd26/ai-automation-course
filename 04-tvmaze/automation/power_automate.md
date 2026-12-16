@@ -21,7 +21,8 @@ Why an HTTP trigger rather than a watched folder: the PC running the script has 
 | **Name** | TVmaze automation - results email |
 | **Environment** | Bighams Limited (default) |
 | **Trigger** | When an HTTP request is received. Who can trigger: **Anyone** (the URL's signed key is the protection) |
-| **Step 1** | Send an email (V2) to the flow owner. Subject: `TVmaze: <match_count> <search_term> shows rated <minimum_rating>+`. Body: the trigger's `report_html` only (code view: `@triggerBody()?['report_html']`) |
+| **Step 1** | Send an email (V2) to the flow owner. Subject: the trigger's `subject` (built by Python). Body: the trigger's `report_html` only (code view: `@triggerBody()?['report_html']`) |
+| **Calendar** | None, by design. The flow never writes to anyone's calendar. Readers add episodes themselves with the "Add to Outlook" buttons in the email |
 | **Response** | None. The flow replies `202 Accepted` immediately |
 | **Licence** | The HTTP trigger is a premium connector |
 
@@ -35,10 +36,22 @@ Why an HTTP trigger rather than a watched folder: the PC running the script has 
   "match_count": 52,
   "generated_at": "2026-12-16 14:30:00",
   "shows": [{"name": "Rick and Morty", "rating": 8.7, "genres": "Comedy, Adventure, Science-Fiction"}],
+  "subject": "Your TV briefing: 3 of your shows are on this week · 52 comedy shows rated 8+",
+  "calendar_events": [],
   "report_text": "the same text as results.txt",
   "report_html": "<div ...>the finished, styled email body</div>"
 }
 ```
+
+### Calendar: the reader chooses
+
+An early version had the flow create calendar events automatically. That was dropped: putting events in someone's calendar without asking is a poor experience, and risky while testing. Instead, each upcoming watchlist episode in the email has an **Add to Outlook** button (and an "or Google Calendar" link). Clicking it opens a new, pre-filled event (title, time, channel, episode summary) in the reader's own calendar. They check it and click Save, or close it. Nothing is added otherwise.
+
+- The button opens **Outlook on the web** (`outlook.office.com`, for work accounts), even for desktop Outlook users. The event still lands in the same calendar.
+- Times are in UTC inside the link, so each reader's calendar shows them in their own time zone.
+- `calendar_events` is still in the payload (always empty) only because the flow's schema lists it. It can be removed from both together.
+
+With no `briefing` block in the config (e.g. `config.scifi.json`), the subject is the plain results one.
 
 The email's look is built in Python (`build_report_html()`), not in the flow, so it is version-controlled and can be previewed before anything is sent. Inline styles only, because Outlook ignores most `<style>` blocks. Each row shows the year and channel because some shows share a name (e.g. Shameless, US 2011 and UK 2004). All TVmaze text is HTML-escaped. `shows` and `report_text` are still sent for any future flow step that wants the raw data.
 
@@ -51,6 +64,11 @@ If you change these field names in `build_flow_payload()`, update the flow's tri
 | Where | Setting | Purpose |
 |---|---|---|
 | `config.json` | `send_to_flow` | `true` to send the results to the flow, `false` to only write the file |
+| `config.json` → `briefing` | `watchlist` | Your shows: names, or TVmaze ID numbers for an exact match (a name uses TVmaze's best guess, e.g. "The Traitors" finds the US version). The email shows which show was matched |
+| | `days_ahead` | How far ahead counts as "on soon" for highlights, and how many days of TV guide to scan (1–14) |
+| | `calendar_buttons` | `true` to show "Add to Outlook / Google Calendar" buttons on upcoming episodes |
+| | `tv_guide_country`, `tv_guide_picks` | Country for "Best of TV this week" (e.g. `GB`) and how many picks (0 turns it off) |
+| | `hidden_gems` | How many hidden gems to show (0 turns it off) |
 | `.env` (next to the script, git-ignored) | `TVMAZE_FLOW_URL` | The flow's HTTP URL. Copy `.env.example` to create it |
 | Command line | `--no-flow` | Skip sending for one run |
 
