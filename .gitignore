@@ -6,3 +6,6 @@ output/
 
 # QA course materials: personal reference only, never pushed (copyright QA)
 course-resources/
+
+# Run logs: local history, never pushed
+*.log

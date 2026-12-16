@@ -16,6 +16,7 @@ and the Power Automate flow watching the output folder decides who receives it.
 
 import argparse
 import json
+import logging
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -30,9 +31,24 @@ TIMEOUT_SECONDS = 10
 REQUIRED_SETTINGS = ["api_root", "search_term", "match_on", "pages_to_scan",
                      "minimum_rating", "include_unrated", "output_folder", "output_file"]
 
+# The log lives next to the script, not in config.json: logging has to start before the
+# config is read, so that "config file missing" can itself be logged.
+LOG_FILE = SCRIPT_FOLDER / "automation.log"
+
 
 class AutomationError(Exception):
     """A problem the person running the script can fix, with a plain-English message."""
+
+
+def start_logging():
+    """Send log messages to automation.log. Each run adds to the end, so the file builds up a history."""
+    logging.basicConfig(
+        filename=LOG_FILE,
+        encoding="utf-8",
+        level=logging.INFO,                               # record INFO and above (INFO, WARNING, ERROR)
+        format="%(asctime)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",                      # e.g. 2026-12-16 11:05:02
+    )
 
 
 # =====================================================================================
@@ -184,20 +200,46 @@ def write_results(shows, config):
 # =====================================================================================
 
 def main():
-    """Load the settings, fetch, filter, save, and print a short summary."""
+    """Load the settings, fetch, filter, save, and print a short summary.
+
+    print() is for the person watching the terminal; logging is the permanent record
+    a support team can read the next morning.
+    """
+    start_logging()
+    logging.info("Script started")
     options = read_options()
     config_path = resolve_path(options.config)
     try:
         config = apply_overrides(load_config(config_path), options)
+        logging.info(f"Configuration loaded from {config_path.name}")
+        overrides = {name: value for name, value in vars(options).items() if name != "config" and value is not None}
+        if overrides:
+            logging.info(f"Command-line overrides: {overrides}")
+        logging.info(f"Search term: {config['search_term']} (by {config['match_on']}), "
+                     f"minimum rating {config['minimum_rating']}")
         print(f"Config:  {config_path.name}")
         print(f"Search:  {config['search_term']} (by {config['match_on']}), minimum rating {config['minimum_rating']}")
 
         shows = fetch_shows(config)
+        logging.info(f"Shows returned: {len(shows)}")
         matches = filter_shows(shows, config)
+        logging.info(f"Shows matched: {len(matches)}")
+        if not matches:
+            logging.warning("No shows matched - check search_term and minimum_rating")
         path = write_results(matches, config)
+        logging.info(f"Results written to {path}")
     except AutomationError as error:
+        logging.error(f"Error: {error}")
+        logging.info("Script stopped with an error")
         print(f"Stopped: {error}")
         sys.exit(1)  # a non-zero exit code tells a scheduler or flow that the run failed
+    except Exception:
+        # Something we didn't plan for: keep the full technical detail in the log for whoever fixes it
+        logging.exception("Unexpected error")
+        print(f"Stopped: something unexpected went wrong. Details are in {LOG_FILE}")
+        sys.exit(1)
+
+    logging.info("Script completed successfully")
 
     print(f"Checked: {len(shows)} shows from TVmaze")
     print(f"Matched: {len(matches)}")
