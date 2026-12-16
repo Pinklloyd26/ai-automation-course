@@ -10,13 +10,18 @@ Run it from anywhere:
     python 04-tvmaze/automation/tvmaze_automation.py --config config.scifi.json
     python 04-tvmaze/automation/tvmaze_automation.py --minimum-rating 9     (one-off override)
 
-The email address for notifications is deliberately NOT here: Python writes the file,
-and the Power Automate flow watching the output folder decides who receives it.
+Power Automate: when send_to_flow is true, the results are also POSTed to a Power Automate
+flow ("When an HTTP request is received"), which emails them. The flow's URL contains a
+secret key, so it is NOT in config.json: it comes from the TVMAZE_FLOW_URL environment
+variable, or from a .env file next to this script (git-ignored). See .env.example.
+The email address is deliberately not here either: the flow decides who receives it.
 """
 
 import argparse
+import html
 import json
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -28,8 +33,12 @@ import requests
 SCRIPT_FOLDER = Path(__file__).resolve().parent  # find files next to this script, wherever it's run from
 DEFAULT_CONFIG_FILE = "config.json"
 TIMEOUT_SECONDS = 10
+FLOW_TIMEOUT_SECONDS = 30            # Power Automate can be slower to accept a request than TVmaze
+FLOW_URL_SETTING = "TVMAZE_FLOW_URL"  # name of the environment variable / .env entry holding the flow URL
+SECRETS_FILE = SCRIPT_FOLDER / ".env"
 REQUIRED_SETTINGS = ["api_root", "search_term", "match_on", "pages_to_scan",
-                     "minimum_rating", "include_unrated", "output_folder", "output_file"]
+                     "minimum_rating", "include_unrated", "output_folder", "output_file",
+                     "send_to_flow"]
 
 # The log lives next to the script, not in config.json: logging has to start before the
 # config is read, so that "config file missing" can itself be logged.
@@ -62,6 +71,7 @@ def read_options():
     parser.add_argument("--search-term", help="override search_term for this run")
     parser.add_argument("--minimum-rating", type=float, help="override minimum_rating for this run")
     parser.add_argument("--output-file", help="override output_file for this run")
+    parser.add_argument("--no-flow", action="store_true", help="don't send to Power Automate this run")
     return parser.parse_args()
 
 
@@ -95,7 +105,33 @@ def apply_overrides(config, options):
         config["minimum_rating"] = options.minimum_rating
     if options.output_file is not None:
         config["output_file"] = options.output_file
+    if options.no_flow:
+        config["send_to_flow"] = False
     return config
+
+
+def read_flow_url():
+    """Find the Power Automate flow URL: the environment variable first, then the .env file.
+
+    The URL is a secret (anyone holding it can trigger the flow), so it is never
+    written to the log, printed, or stored in config.json.
+    """
+    url = os.environ.get(FLOW_URL_SETTING, "").strip()
+    if not url and SECRETS_FILE.exists():
+        for line in SECRETS_FILE.read_text(encoding="utf-8").splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == FLOW_URL_SETTING:
+                url = value.strip().strip('"').strip("'")
+                break
+    if not url:
+        raise AutomationError(f"send_to_flow is true but no flow URL was found. "
+                              f"Put {FLOW_URL_SETTING}=<url> in {SECRETS_FILE.name} next to the script "
+                              f"(see .env.example), or set send_to_flow to false.")
+    if "paste-your-flow-url-here" in url:
+        raise AutomationError(f"{SECRETS_FILE.name} still has the example value: paste the real flow URL in.")
+    if not url.startswith("https://"):
+        raise AutomationError(f"{FLOW_URL_SETTING} doesn't look like a flow URL (it should start with https://).")
+    return url
 
 
 # =====================================================================================
@@ -176,23 +212,132 @@ def describe(show):
     return f"{rating_text}  {show['name']}  ({', '.join(show.get('genres') or []) or 'no genres listed'})"
 
 
-def write_results(shows, config):
-    """Write the matching shows to output_folder/output_file and return the path written."""
+def build_report(shows, config, run_time):
+    """The results as plain text: used for the file, and sent to the flow as report_text."""
+    lines = [f"TVmaze results - {run_time:%Y-%m-%d %H:%M}",
+             f"Search: {config['search_term']} (by {config['match_on']}), minimum rating {config['minimum_rating']}",
+             ""]
+    lines += [describe(show) for show in shows] or ["No shows matched."]
+    return "\n".join(lines) + "\n"
+
+
+def write_results(report, config):
+    """Write the report to output_folder/output_file and return the path written."""
     folder = resolve_path(config["output_folder"])
     path = folder / config["output_file"]
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with open(path, "w", encoding="utf-8") as file:
-            file.write(f"TVmaze results - {datetime.now():%Y-%m-%d %H:%M}\n")
-            file.write(f"Search: {config['search_term']} (by {config['match_on']}), "
-                       f"minimum rating {config['minimum_rating']}\n\n")
-            for show in shows:
-                file.write(describe(show) + "\n")
-            if not shows:
-                file.write("No shows matched.\n")
+            file.write(report)
     except OSError as error:
         raise AutomationError(f"Couldn't write the results file {path}: {error.strerror}") from None
     return path
+
+
+def channel_of(show):
+    """Where the show aired, e.g. 'Channel 4 (GB)' or 'Netflix'. Tells apart same-named shows."""
+    channel = show.get("network") or show.get("webChannel") or {}
+    name = channel.get("name")
+    country = (channel.get("country") or {}).get("code")
+    if not name:
+        return ""
+    return f"{name} ({country})" if country else name
+
+
+# Email styling. Inline styles only, because Outlook ignores most <style> blocks.
+EMAIL_FONT = "font-family:'Segoe UI',Arial,sans-serif;"
+CELL = "padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;color:#1f2937;"
+HEADER_CELL = ("padding:8px 12px;border-bottom:2px solid #d1d5db;font-size:12px;color:#6b7280;"
+               "text-transform:uppercase;letter-spacing:0.5px;text-align:left;")
+
+
+def build_report_html(shows, config, run_time, checked_count):
+    """The results as a styled HTML email body, sent to the flow as report_html.
+
+    Every value from TVmaze is escaped, so a show name containing < or & can't break the email.
+    """
+    e = html.escape
+    rows = []
+    for number, show in enumerate(shows, start=1):
+        rating = rating_of(show)
+        background = "#ffffff" if number % 2 else "#f9fafb"
+        name = e(show["name"])
+        if show.get("url"):
+            name = f'<a href="{e(show["url"])}" style="color:#1d4ed8;text-decoration:none;">{name}</a>'
+        rows.append(
+            f'<tr style="background:{background};">'
+            f'<td style="{CELL}color:#9ca3af;">{number}</td>'
+            f'<td style="{CELL}font-weight:600;">{name}</td>'
+            f'<td style="{CELL}text-align:center;font-weight:600;">{f"{rating:.1f}" if rating is not None else "–"}</td>'
+            f'<td style="{CELL}">{e(", ".join(show.get("genres") or [])) or "–"}</td>'
+            f'<td style="{CELL}color:#4b5563;">{e((show.get("premiered") or "")[:4]) or "–"}</td>'
+            f'<td style="{CELL}color:#4b5563;">{e(channel_of(show)) or "–"}</td>'
+            "</tr>")
+
+    if rows:
+        table = (
+            '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;">'
+            "<tr>"
+            f'<th style="{HEADER_CELL}">#</th><th style="{HEADER_CELL}">Show</th>'
+            f'<th style="{HEADER_CELL}text-align:center;">Rating</th><th style="{HEADER_CELL}">Genres</th>'
+            f'<th style="{HEADER_CELL}">Year</th><th style="{HEADER_CELL}">Channel</th>'
+            "</tr>" + "".join(rows) + "</table>")
+    else:
+        table = (f'<p style="{CELL}border:none;">No shows matched this time. '
+                 "Try a lower minimum_rating or check the search_term in config.json.</p>")
+
+    unit = "show" if len(shows) == 1 else "shows"
+    return (
+        f'<div style="{EMAIL_FONT}max-width:900px;">'
+        '<div style="background:#1f2937;color:#ffffff;padding:16px 20px;">'
+        f'<div style="font-size:20px;font-weight:600;">{len(shows)} {e(str(config["search_term"]))} {unit} '
+        f'rated {e(str(config["minimum_rating"]))}+</div>'
+        f'<div style="font-size:13px;color:#d1d5db;margin-top:4px;">'
+        f'TVmaze results &middot; {run_time:%d %b %Y, %H:%M} &middot; '
+        f'checked {checked_count} shows by {e(config["match_on"])}, best rated first</div>'
+        "</div>"
+        f'<div style="padding:8px 0;">{table}</div>'
+        '<div style="font-size:12px;color:#9ca3af;padding:12px 0;">'
+        "Sent by the TVmaze automation (tvmaze_automation.py). Show data from TVmaze.com. "
+        "Settings are in config.json.</div>"
+        "</div>")
+
+
+def build_flow_payload(shows, config, run_time, report, report_html):
+    """The JSON body the flow expects. Its shape must match the flow trigger's schema."""
+    return {
+        "search_term": config["search_term"],
+        "match_on": config["match_on"],
+        "minimum_rating": config["minimum_rating"],
+        "match_count": len(shows),
+        "generated_at": f"{run_time:%Y-%m-%d %H:%M:%S}",
+        "shows": [{"name": show["name"],
+                   "rating": rating_of(show),
+                   "genres": ", ".join(show.get("genres") or [])}
+                  for show in shows],
+        "report_text": report,
+        "report_html": report_html,
+    }
+
+
+def send_to_flow(payload, flow_url):
+    """POST the results to the Power Automate flow and return the HTTP status code.
+
+    Error messages deliberately never include the URL or the underlying exception text,
+    because both can contain the flow's secret key and they end up in the log.
+    """
+    try:
+        response = requests.post(flow_url, json=payload, timeout=FLOW_TIMEOUT_SECONDS)
+    except requests.exceptions.Timeout:
+        raise AutomationError("Power Automate took too long to accept the results.") from None
+    except requests.exceptions.RequestException:
+        raise AutomationError("Couldn't reach Power Automate. Check the internet connection "
+                              f"and the {FLOW_URL_SETTING} value.") from None
+    if not response.ok:
+        # Power Automate's error body explains the problem (e.g. flow turned off) and holds no secrets
+        detail = response.text[:300].replace("\n", " ")
+        raise AutomationError(f"Power Automate rejected the results: HTTP {response.status_code}. {detail}")
+    return response.status_code
 
 
 # =====================================================================================
@@ -226,8 +371,26 @@ def main():
         logging.info(f"Shows matched: {len(matches)}")
         if not matches:
             logging.warning("No shows matched - check search_term and minimum_rating")
-        path = write_results(matches, config)
+        print(f"Checked: {len(shows)} shows from TVmaze")
+        print(f"Matched: {len(matches)}")
+        for show in matches[:5]:
+            print("   " + describe(show))
+        if len(matches) > 5:
+            print(f"   ...and {len(matches) - 5} more")
+        run_time = datetime.now()
+        report = build_report(matches, config, run_time)
+        path = write_results(report, config)
         logging.info(f"Results written to {path}")
+        print(f"Saved:   {path}")
+
+        if config["send_to_flow"]:
+            flow_url = read_flow_url()
+            report_html = build_report_html(matches, config, run_time, len(shows))
+            status = send_to_flow(build_flow_payload(matches, config, run_time, report, report_html), flow_url)
+            logging.info(f"Results sent to Power Automate (HTTP {status})")
+            print(f"Sent:    to Power Automate (HTTP {status}) - check your inbox")
+        else:
+            logging.info("send_to_flow is off - results not sent to Power Automate")
     except AutomationError as error:
         logging.error(f"Error: {error}")
         logging.info("Script stopped with an error")
@@ -240,14 +403,6 @@ def main():
         sys.exit(1)
 
     logging.info("Script completed successfully")
-
-    print(f"Checked: {len(shows)} shows from TVmaze")
-    print(f"Matched: {len(matches)}")
-    for show in matches[:5]:
-        print("   " + describe(show))
-    if len(matches) > 5:
-        print(f"   ...and {len(matches) - 5} more")
-    print(f"Saved:   {path}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,75 @@
+# Power Automate flow: TVmaze results email
+
+How the TVmaze automation hands its results to Power Automate, for whoever supports it next.
+
+## How it fits together
+
+```
+tvmaze_automation.py  --(HTTPS POST, JSON)-->  Power Automate flow  -->  Email with results table
+        |
+        +--> output/results.txt (always written first, whether or not the flow is called)
+```
+
+Python finds and filters the shows. Power Automate decides who gets told and how. The email address lives only in the flow, never in the Python code or config.
+
+Why an HTTP trigger rather than a watched folder: the PC running the script has no OneDrive sync, so a cloud flow can't see its output folder. The script sends the results to the flow directly instead.
+
+## The flow
+
+| | |
+|---|---|
+| **Name** | TVmaze automation - results email |
+| **Environment** | Bighams Limited (default) |
+| **Trigger** | When an HTTP request is received. Who can trigger: **Anyone** (the URL's signed key is the protection) |
+| **Step 1** | Send an email (V2) to the flow owner. Subject: `TVmaze: <match_count> <search_term> shows rated <minimum_rating>+`. Body: the trigger's `report_html` only (code view: `@triggerBody()?['report_html']`) |
+| **Response** | None. The flow replies `202 Accepted` immediately |
+| **Licence** | The HTTP trigger is a premium connector |
+
+## What the script sends
+
+```json
+{
+  "search_term": "comedy",
+  "match_on": "genre",
+  "minimum_rating": 8,
+  "match_count": 52,
+  "generated_at": "2026-12-16 14:30:00",
+  "shows": [{"name": "Rick and Morty", "rating": 8.7, "genres": "Comedy, Adventure, Science-Fiction"}],
+  "report_text": "the same text as results.txt",
+  "report_html": "<div ...>the finished, styled email body</div>"
+}
+```
+
+The email's look is built in Python (`build_report_html()`), not in the flow, so it is version-controlled and can be previewed before anything is sent. Inline styles only, because Outlook ignores most `<style>` blocks. Each row shows the year and channel because some shows share a name (e.g. Shameless, US 2011 and UK 2004). All TVmaze text is HTML-escaped. `shows` and `report_text` are still sent for any future flow step that wants the raw data.
+
+If you change these field names in `build_flow_payload()`, update the flow's trigger schema to match, or the email's dynamic content will come out blank.
+
+`rating` is `null` for unrated shows. That only happens with `include_unrated: true`. If the trigger's schema validation is ever switched on, allow null for `rating`.
+
+## Settings
+
+| Where | Setting | Purpose |
+|---|---|---|
+| `config.json` | `send_to_flow` | `true` to send the results to the flow, `false` to only write the file |
+| `.env` (next to the script, git-ignored) | `TVMAZE_FLOW_URL` | The flow's HTTP URL. Copy `.env.example` to create it |
+| Command line | `--no-flow` | Skip sending for one run |
+
+## The flow URL is a secret
+
+Anyone with the URL can trigger the flow. So:
+
+- it lives in `.env` only: never in config files, the repo, chat, screenshots or tickets
+- the script never prints or logs it, and its error messages leave out the underlying error text because that can contain the URL
+- if it leaks, open the trigger and regenerate the URL, then update `.env`. Turning the flow off also stops it straight away
+
+## Troubleshooting
+
+| Script says | Likely cause | Fix |
+|---|---|---|
+| `no flow URL was found` | No `.env`, or no `TVMAZE_FLOW_URL` line in it | Create `.env` from `.env.example` |
+| `still has the example value` | `.env` copied but not edited | Paste the real URL |
+| `rejected the results: HTTP 4xx` | Flow turned off, deleted, or the URL was regenerated | Check the flow in Power Automate. The message includes Power Automate's reason |
+| `Couldn't reach Power Automate` | No internet, or a mistyped URL | Check the connection and the URL |
+| `Sent ... HTTP 202` but no email | The flow accepted the request, then failed | Open the flow's run history to see which step failed (often the Outlook connection) |
+
+A 202 only means the flow *accepted* the request. Whether the email went is in the flow's run history, not in `automation.log`.

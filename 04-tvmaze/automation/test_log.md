@@ -21,7 +21,45 @@ Module 7 exercise: test the automation against a checklist, with evidence.
 | Results meet the rating threshold | ✅ Pass | 0 rows below 8. Lowest rating in the file is 8.0 |
 | Correct shows returned (nothing missed) | ✅ Pass | Independent count straight from TVmaze, not using the script: 52 rated comedies at 8 or above, the same as the script. Correctly excluded: 74 comedies rated 7.5–7.9 and 7 unrated comedies |
 | Output file is created | ✅ Pass | `output/results.txt` written during this run (timestamp checked). Log: `Results written to ...results.txt` |
-| Power Automate flow triggered | ⬜ Not tested | No flow set up yet. Set up: point `output_folder` at the flow's watched folder |
+| Power Automate flow triggered | ⬜ Not tested | No flow at the time of Run 1. See Run 2 |
+
+## Run 2: Power Automate integration
+
+Design change: no OneDrive on this PC, so a folder-watching flow wasn't possible. Instead, the script POSTs its results straight to a flow with an HTTP trigger (see `power_automate.md`).
+
+### Tested before the real flow existed (fake local flow and bad URLs)
+
+| Scenario | Expected | Actual | Result |
+|---|---|---|---|
+| `send_to_flow` true, no `.env` | Clear message, file still saved, exit 1 | `send_to_flow is true but no flow URL was found...` | ✅ Pass |
+| `.env` still holds the example value | Clear message | `.env still has the example value` | ✅ Pass |
+| `--no-flow`, or the sci-fi config (`send_to_flow` false) | Runs as before, nothing sent | Exit 0, log `send_to_flow is off` | ✅ Pass |
+| Fake flow accepts (202) | Payload matches the flow's schema | All 7 fields received, ratings numeric, `Content-Type: application/json` | ✅ Pass |
+| Fake flow rejects (400, "flow turned off") | Reason shown, no secret | `Power Automate rejected the results: HTTP 400. ...WorkflowNotEnabled...` | ✅ Pass |
+| Unreachable flow URL holding a fake secret | Clean error, secret never logged | `Couldn't reach Power Automate`. Secret not in message or `automation.log` | ✅ Pass |
+
+### Real flow (2026-12-16, 13:59 and 14:04)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Script reports the flow accepted the results | ✅ Pass | Terminal `Sent: to Power Automate (HTTP 202)`. Log `Results sent to Power Automate (HTTP 202)`. Log checked: the URL (`sig=`) isn't in it |
+| Flow run succeeded | ✅ Pass | Email delivered for both runs (run history not checked separately) |
+| Email received | ✅ Pass | `TVmaze: 52 comedy shows rated 8+` arrived in the owner's inbox |
+| Email contains the expected results | ✅ Pass | 52 rows, same order and top shows as `output/results.txt` (Rick and Morty, The IT Crowd, Fargo...) |
+| Styled email (second version, `report_html`) | ✅ Pass | Header, numbered rows, ratings, genres, year, channel and TVmaze links shown correctly in Outlook (dark mode) |
+| Changing config changes the email, no code change | ⬜ Not tested | e.g. `--minimum-rating 8.5`: expect fewer rows |
+| Flow turned off: script reports it | ⬜ Not tested | Turn the flow off, run, expect an HTTP 4xx error and exit 1; then turn it back on |
+
+### Issues found in Run 2
+
+| # | Issue found | Impact | How it was resolved |
+|---|---|---|---|
+| 6 | No OneDrive on this PC, so a cloud flow can't watch the output folder | The course's folder-trigger design isn't possible | Switched to an HTTP trigger: the script POSTs its results to the flow |
+| 7 | "Any user in my tenant" trigger needs a Microsoft sign-in token on every call | A simple script can't call the flow | Trigger set to "Anyone". The URL's signed key protects it, so the URL is kept in git-ignored `.env` and never logged |
+| 8 | The flow schema generated `minimum_rating` as integer | Thresholds like 8.5 would fail the schema | Changed to number in the flow |
+| 9 | Two different shows called "Shameless" (US 2011, UK 2004) looked like a duplicate | Readers can't tell rows apart | Email now shows year and channel for every show |
+| 10 | The plain table from "Create HTML table" had no styling options | Hard-to-read email | Python builds the styled HTML (`report_html`). The flow just sends it, and the table step was removed |
+| 11 | The flow URL was pasted into an AI chat during setup | Anyone with the URL could trigger the flow | **Open:** regenerate the URL in the flow and update `.env` |
 
 ## Issues found during build and testing
 

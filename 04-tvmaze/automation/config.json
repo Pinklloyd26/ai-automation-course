@@ -6,5 +6,6 @@
   "minimum_rating": 8,
   "include_unrated": false,
   "output_folder": "output",
-  "output_file": "results.txt"
+  "output_file": "results.txt",
+  "send_to_flow": true
 }
