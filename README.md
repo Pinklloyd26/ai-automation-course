@@ -28,6 +28,9 @@ For a new task, add the next numbered folder (e.g. `02-...`) with the same layou
 
 ## Getting started
 
+Before changing anything, read [CONTRIBUTING.md](CONTRIBUTING.md): setup, keeping secrets out of git,
+testing, and committing.
+
 Open this folder in VS Code. It should pick up the `.venv` Python automatically.
 If it doesn't, press `Ctrl+Shift+P`, choose **Python: Select Interpreter**, then pick `.venv`.
 
