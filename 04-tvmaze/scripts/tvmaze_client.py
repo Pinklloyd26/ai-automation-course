@@ -16,21 +16,12 @@ import urllib.request
 from datetime import date
 from statistics import mean
 
-API_ROOT = "https://api.tvmaze.com"
-USER_AGENT = "ai-automation-course-showfinder/1.0"
-TIMEOUT_SECONDS = 10
-CACHE_SECONDS = 3600          # TVmaze says its replies can be cached for an hour
-MAX_QUERY_LENGTH = 100
-
-# Everything the show page needs, fetched in a single call.
-SHOW_EMBEDS = ["cast", "crew", "episodes", "seasons", "images", "nextepisode", "previousepisode"]
-
-# The crew roles worth showing, in this order. A big show can list hundreds of crew.
-KEY_CREW_ROLES = ["Creator", "Developer", "Showrunner", "Executive Producer"]
-MAX_PEOPLE_PER_ROLE = 6
-MAX_GALLERY_IMAGES = 24
-MAX_CHARACTERS_PER_ACTOR = 3
-MIN_RATED_FOR_HIGHLIGHTS = 3   # don't crown a "best episode" out of one or two ratings
+# All settings live in tvmaze_config.py
+from tvmaze_config import (
+    API_ROOT, CACHE_SECONDS, KEY_CREW_ROLES, MAX_CHARACTERS_PER_ACTOR, MAX_GALLERY_IMAGES,
+    MAX_PEOPLE_PER_ROLE, MAX_QUERY_LENGTH, MIN_RATED_FOR_HIGHLIGHTS, RATE_LIMIT_WAIT_SECONDS,
+    SHOW_EMBEDS, TIMEOUT_SECONDS, USER_AGENT,
+)
 
 _cache = {}  # url -> (time fetched, reply)
 
@@ -67,7 +58,7 @@ def fetch_json(path, params=None):
             if error.code == 404:
                 raise TVMazeError("That show isn't on TVmaze.", 404) from None
             if error.code == 429 and attempt == 1:
-                time.sleep(2)  # TVmaze's rate limit: wait briefly, then try once more
+                time.sleep(RATE_LIMIT_WAIT_SECONDS)  # TVmaze's rate limit: wait briefly, then try once more
                 continue
             if error.code == 429:
                 raise TVMazeError("TVmaze is busy right now. Try again in a few seconds.", 503) from None

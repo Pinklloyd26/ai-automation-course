@@ -1,0 +1,10 @@
+{
+  "api_root": "https://api.tvmaze.com",
+  "search_term": "Science-Fiction",
+  "match_on": "genre",
+  "pages_to_scan": 3,
+  "minimum_rating": 8.5,
+  "include_unrated": false,
+  "output_folder": "output",
+  "output_file": "scifi_results.txt"
+}

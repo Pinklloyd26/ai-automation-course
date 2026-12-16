@@ -17,34 +17,22 @@ import threading
 import traceback
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import tvmaze_client
 
-WEB_FOLDER = Path(__file__).resolve().parent.parent / "web"
-HOST = "127.0.0.1"   # this computer only
-DEFAULT_PORT = 8000
-PORTS_TO_TRY = 10    # if 8000 is taken, try 8001, 8002...
-
-# A Content Security Policy: the page may only run its own scripts, and only load
-# images from TVmaze. A safety net in case any text from the API ever contained HTML.
-SECURITY_HEADERS = {
-    "Content-Security-Policy": ("default-src 'self'; img-src 'self' https://static.tvmaze.com data:; "
-                                "style-src 'self'; script-src 'self'; connect-src 'self'; "
-                                "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"),
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-}
+# All settings live in tvmaze_config.py
+from tvmaze_config import (
+    BROWSER_OPEN_DELAY_SECONDS, DEFAULT_PORT, HOST, MIME_TYPES, PORTS_TO_TRY,
+    SECURITY_HEADERS, WEB_FOLDER,
+)
 
 
 class ShowfinderHandler(SimpleHTTPRequestHandler):
     """Serves files from web/, and JSON answers for addresses starting /api/."""
 
-    # Windows can map .js to the wrong file type in the registry, so set them explicitly.
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map,
-                      ".js": "text/javascript", ".css": "text/css", ".html": "text/html",
-                      ".svg": "image/svg+xml"}
+    # Python's usual file types, with our fixes for Windows (see MIME_TYPES in the config).
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, **MIME_TYPES}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(WEB_FOLDER), **kwargs)
@@ -111,7 +99,7 @@ def start_server(port):
 def main():
     """Read the options, start the server and open the browser."""
     parser = argparse.ArgumentParser(description="Look up TV shows on TVmaze, in your browser.")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="port to use (default 8000)")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port to use (default {DEFAULT_PORT})")
     parser.add_argument("--no-browser", action="store_true", help="don't open the browser automatically")
     args = parser.parse_args()
 
@@ -119,7 +107,7 @@ def main():
     url = f"http://{HOST}:{server.server_address[1]}/"
     print(f"Showfinder is running at {url}\nPress Ctrl+C to stop.")
     if not args.no_browser:
-        threading.Timer(0.5, webbrowser.open, args=[url]).start()
+        threading.Timer(BROWSER_OPEN_DELAY_SECONDS, webbrowser.open, args=[url]).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
