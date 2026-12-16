@@ -97,6 +97,8 @@ def read_options():
     parser.add_argument("--minimum-rating", type=float, help="override minimum_rating for this run")
     parser.add_argument("--output-file", help="override output_file for this run")
     parser.add_argument("--no-flow", action="store_true", help="don't send to Power Automate this run")
+    parser.add_argument("--summary", action="store_true",
+                        help="finish with one machine-readable SUMMARY line (used by the Showfinder web app)")
     return parser.parse_args()
 
 
@@ -134,11 +136,9 @@ def load_briefing_settings(config):
         raise AutomationError(f"The briefing settings are missing: {', '.join(missing)}")
 
     watchlist = briefing["watchlist"]
-    if not isinstance(watchlist, list) or not all(
-            (isinstance(entry, str) and entry.strip()) or (isinstance(entry, int) and not isinstance(entry, bool))
-            for entry in watchlist):
-        raise AutomationError("briefing.watchlist must be a list of show names or TVmaze show ID numbers, "
-                              'e.g. ["QI", "Taskmaster", 2993]')
+    if not isinstance(watchlist, list) or not all(watchlist_id(entry) or watchlist_name(entry) for entry in watchlist):
+        raise AutomationError("briefing.watchlist must be a list of show names, TVmaze show ID numbers, or "
+                              '{"id": ..., "name": ...} entries, e.g. ["QI", 2993, {"id": 83, "name": "The Simpsons"}]')
     for name, low, high in [("days_ahead", 1, 14), ("tv_guide_picks", 0, 20), ("hidden_gems", 0, 20)]:
         value = briefing[name]
         if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
@@ -149,6 +149,24 @@ def load_briefing_settings(config):
     if not isinstance(country, str) or not re.fullmatch(r"[A-Za-z]{2}", country):
         raise AutomationError('briefing.tv_guide_country must be a two-letter country code, e.g. "GB"')
     return briefing
+
+
+def watchlist_id(entry):
+    """The TVmaze ID in a watchlist entry, if it has one: 83, or {"id": 83, "name": "The Simpsons"}.
+
+    The {"id", "name"} form is what the Showfinder app writes: the ID matches exactly, and the
+    name keeps config.json readable.
+    """
+    if isinstance(entry, dict):
+        entry = entry.get("id")
+    return entry if isinstance(entry, int) and not isinstance(entry, bool) and entry > 0 else None
+
+
+def watchlist_name(entry):
+    """The show name in a watchlist entry, if it has one: "QI", or {"id": 83, "name": "The Simpsons"}."""
+    if isinstance(entry, dict):
+        entry = entry.get("name")
+    return entry.strip() if isinstance(entry, str) and entry.strip() else None
 
 
 def apply_overrides(config, options):
@@ -246,11 +264,12 @@ def fetch_watchlist(briefing, api_root):
     embeds = {"embed[]": ["nextepisode", "previousepisode"]}
     items = []
     for entry in briefing["watchlist"]:
-        if isinstance(entry, int):
-            show = get_json(f"{api_root}/shows/{entry}", embeds, missing_ok=True)
+        show_id, name = watchlist_id(entry), watchlist_name(entry)
+        if show_id:
+            show = get_json(f"{api_root}/shows/{show_id}", embeds, missing_ok=True)
         else:
-            show = get_json(f"{api_root}/singlesearch/shows", {"q": entry.strip(), **embeds}, missing_ok=True)
-        items.append({"query": entry, "show": show})
+            show = get_json(f"{api_root}/singlesearch/shows", {"q": name, **embeds}, missing_ok=True)
+        items.append({"query": name or show_id, "show": show})
     return items
 
 
@@ -716,6 +735,9 @@ def main():
     logging.info("Script started")
     options = read_options()
     config_path = resolve_path(options.config)
+    # What happened, for --summary. Filled in as the run goes, so a failure still reports what it got to.
+    summary = {"ok": False, "sent": False, "checked": None, "matched": None, "subject": None,
+               "upcoming": [], "tv_picks": None, "hidden_gems": None, "error": None}
     try:
         config = apply_overrides(load_config(config_path), options)
         briefing = load_briefing_settings(config)
@@ -736,6 +758,7 @@ def main():
         logging.info(f"Shows matched: {len(matches)}")
         if not matches:
             logging.warning("No shows matched - check search_term and minimum_rating")
+        summary.update(checked=len(shows), matched=len(matches))
         print(f"Checked: {len(shows)} shows from TVmaze")
         print(f"Matched: {len(matches)}")
         for show in matches[:5]:
@@ -759,18 +782,27 @@ def main():
             for item in briefing_data["upcoming"]:
                 episode = next_episode(item["show"])
                 print(f"   {item['show']['name']}: {when_text(air_time(episode), now)}")
+            summary.update(tv_picks=len(briefing_data["guide"]), hidden_gems=len(briefing_data["gems"]),
+                           upcoming=[{"show": item["show"]["name"],
+                                      "episode": episode_label(next_episode(item["show"])),
+                                      "when": when_text(air_time(next_episode(item["show"])), now),
+                                      "channel": channel_of(item["show"])}
+                                     for item in briefing_data["upcoming"]])
 
         report = build_report(matches, config, now, briefing_data)
         path = write_results(report, config)
         logging.info(f"Results written to {path}")
         print(f"Saved:   {path}")
 
+        subject = build_subject(matches, config, briefing_data)
+        summary["subject"] = subject
         if config["send_to_flow"]:
             flow_url = read_flow_url()
             payload = build_flow_payload(matches, config, now, report,
                                          build_report_html(matches, config, now, len(shows), briefing_data),
-                                         build_subject(matches, config, briefing_data))
+                                         subject)
             status = send_to_flow(payload, flow_url)
+            summary["sent"] = True
             logging.info(f"Results sent to Power Automate (HTTP {status})")
             print(f"Sent:    to Power Automate (HTTP {status}) - check your inbox")
         else:
@@ -779,14 +811,29 @@ def main():
         logging.error(f"Error: {error}")
         logging.info("Script stopped with an error")
         print(f"Stopped: {error}")
+        summary["error"] = str(error)
+        print_summary(options, summary)
         sys.exit(1)  # a non-zero exit code tells a scheduler or flow that the run failed
     except Exception:
         # Something we didn't plan for: keep the full technical detail in the log for whoever fixes it
         logging.exception("Unexpected error")
         print(f"Stopped: something unexpected went wrong. Details are in {LOG_FILE}")
+        summary["error"] = f"Something unexpected went wrong. Details are in {LOG_FILE.name}."
+        print_summary(options, summary)
         sys.exit(1)
 
     logging.info("Script completed successfully")
+    summary["ok"] = True
+    print_summary(options, summary)
+
+
+def print_summary(options, summary):
+    """With --summary, end with one line other programs can read: SUMMARY {json}.
+
+    Holds counts, the subject and any error message, never the flow URL.
+    """
+    if options.summary:
+        print("SUMMARY " + json.dumps(summary, ensure_ascii=True))
 
 
 if __name__ == "__main__":

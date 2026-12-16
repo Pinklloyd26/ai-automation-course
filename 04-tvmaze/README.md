@@ -3,6 +3,9 @@
 Search for any TV show and see its details in a web page: poster, cast, ratings,
 every episode and more. Data comes from [TVmaze](https://www.tvmaze.com/api) (free, no key needed).
 
+For a plain explanation of how the app, the TVmaze API, the automation and Power Automate fit together,
+see [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
+
 ```powershell
 python 04-tvmaze\scripts\tvmaze_app.py
 ```
@@ -28,6 +31,8 @@ TVmaze only lists **TV shows**, so films won't be found.
 | Episodes | Season tabs, with episode cards. Click a card for a pop-up, then use the arrow keys for previous and next. |
 | Gallery | Posters and backgrounds, opened full size with arrow-key navigation. |
 | Remembers | Recently viewed shows on the home page. The address (`?show=82`) can be bookmarked, and Back works. |
+| Favourites | **☆ Add to favourites** on any show page adds it to your TV briefing's watchlist (in `automation/config.json`). Favourites are listed on the home page, with × to remove. |
+| TV briefing | **Send me my briefing** on the home page runs the course automation, which emails your briefing through Power Automate. It then shows what was sent. One send a minute at most. |
 
 Light and dark mode follow your computer's setting. Animations are switched off if you've
 asked Windows for reduced motion.
@@ -42,7 +47,7 @@ The app keeps data, logic and output separate:
 | `automation/tvmaze_automation.py` + `config.json` | **Course automation (Modules 6–8).** A batch script, separate from the app, that finds shows by genre or title at or above a minimum rating and writes them to `automation/output/`. All business settings are in `config.json`. Run it with `python 04-tvmaze/automation/tvmaze_automation.py`, or add `--config config.scifi.json` to use a different settings file. Each run is recorded in `automation/automation.log` (successes, warnings and errors, with timestamps). With `"send_to_flow": true` it also posts the results to a Power Automate flow (HTTP trigger), which emails them. The flow URL is a secret, so it lives in `automation/.env` (git-ignored; copy `.env.example`), never in the config. Use `--no-flow` to skip sending for one run. The optional `briefing` block in `config.json` turns the email into a personal TV briefing: when your watchlist shows are next on, the best-rated UK TV this week and hidden gems. Upcoming episodes get "Add to Outlook" buttons, so readers choose what goes in their calendar (nothing is added automatically). See `automation/power_automate.md`. |
 | `scripts/tvmaze_config.py` | **Settings.** All the constants used by the server and the TVmaze client: API address, timeouts, cache length, display limits, port and security headers. Change a value here rather than in the code. |
 | `scripts/tvmaze_lookup.py` | **Standalone exercise.** A short command-line script, separate from the app, that looks up one show using `requests.get()` and shows each step of the API call. It prints the request URL, the status code and timing, and every value next to the JSON path it came from. Run it with `python 04-tvmaze/scripts/tvmaze_lookup.py "the odyssey"`, and add `--raw` to see the JSON exactly as TVmaze sent it. |
-| `scripts/tvmaze_app.py` | **Server.** A small web server (Python standard library only) that serves the page and answers `/api/search?q=` and `/api/show?id=`. |
+| `scripts/tvmaze_app.py` | **Server.** A small web server (Python standard library only) that serves the page and answers `/api/search?q=` and `/api/show?id=`. It also runs the briefing (`POST /api/briefing`) and edits favourites (`GET`/`POST /api/watchlist`). Both of those only accept requests from the Showfinder page itself. |
 | `web/index.html`, `styles.css`, `app.js` | **Output.** The page itself: plain HTML, CSS and JavaScript, with no frameworks and no build step. |
 
 There's nothing to install; it only uses the Python standard library.

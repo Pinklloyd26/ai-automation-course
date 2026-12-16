@@ -9,7 +9,18 @@
   "output_file": "results.txt",
   "send_to_flow": true,
   "briefing": {
-    "watchlist": ["Strictly Come Dancing", "The Last Leg", "QI", "Would I Lie to You?", "Gogglebox", "Taskmaster", "Slow Horses"],
+    "watchlist": [
+      "The Last Leg",
+      "QI",
+      "Would I Lie to You?",
+      "Gogglebox",
+      "Taskmaster",
+      "Slow Horses",
+      {
+        "id": 50421,
+        "name": "Our Flag Means Death"
+      }
+    ],
     "days_ahead": 7,
     "calendar_buttons": true,
     "tv_guide_country": "GB",

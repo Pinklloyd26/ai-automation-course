@@ -80,6 +80,39 @@ Flow first reduced to two steps (trigger → Send an email). The calendar loop t
 | "Add to Outlook" opens a pre-filled event with the right UK time; saving adds it, closing doesn't | ⬜ | |
 | "or Google Calendar" opens a pre-filled event | ⬜ | |
 
+## Run 4: Send the briefing from the web app, and favourites (2026-12-16)
+
+The Showfinder app gained a **Send me my briefing** button and a ☆/★ favourites button on each show page. Favourites edit `briefing.watchlist` in `config.json`.
+
+### Tested without the real flow or the real config.json
+
+The server tests used a copy of `config.json`, and a stand-in script in place of the automation, so no email could be sent.
+
+| Scenario | Expected | Actual | Result |
+|---|---|---|---|
+| POST to an unknown address | 404 | 404 | ✅ Pass |
+| Briefing or favourites request without the page's header, with another site's Origin, with no Origin, or with the wrong action header | Refused (403) | All 4 refused | ✅ Pass |
+| List favourites | The 7 current shows; file untouched | 7 listed, file identical | ✅ Pass |
+| Add The Simpsons from its show page | Saved as `{"id": 83, "name": "The Simpsons"}`; every other setting unchanged | As expected | ✅ Pass |
+| Add the same show twice; add "qi" when "QI" is already there | No duplicates | No duplicates | ✅ Pass |
+| Remove a name-only entry (QI) and an ID entry (The Simpsons) | Both removed | Both removed | ✅ Pass |
+| Bad requests (unknown action, ID as text, `true` as ID, blank name, 201-character name, not a JSON object) | Each rejected (400) | All 6 rejected | ✅ Pass |
+| Saved file | Written whole, no leftover temp file; the automation still accepts it | As expected | ✅ Pass |
+| Press the briefing button | Summary returned (200) | 200 with the summary | ✅ Pass |
+| Press it again within a minute | Refused with the wait time (429) | `Try again in 60 seconds` | ✅ Pass |
+| Press it while a briefing is running | Refused (409) | 409 | ✅ Pass |
+| Automation ends without a summary | Clear error (500), detail in the terminal | 500 | ✅ Pass |
+| Real `config.json` after the tests | Unchanged | Unchanged | ✅ Pass |
+| Automation `--summary --no-flow` with a mixed watchlist (`{"id","name"}`, a name, an ID, an ID that doesn't exist) | One `SUMMARY` JSON line; `sent: false`; missing ID listed by name | `sent: false`, The Simpsons upcoming, `Not found on TVmaze: "Made Up Show"` | ✅ Pass |
+
+### In the browser (to do)
+
+| Check | Result |
+|---|---|
+| ☆ Add to favourites on a show page turns to ★, and the show appears on the home page | ⬜ |
+| × on a home-page favourite removes it | ⬜ |
+| Send me my briefing: spinner, then "Sent! Check your inbox" with the upcoming list; the email arrives with the new favourite | ⬜ |
+
 ### Issues found in Run 2
 
 | # | Issue found | Impact | How it was resolved |

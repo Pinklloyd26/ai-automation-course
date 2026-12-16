@@ -40,6 +40,8 @@ const state = {
   countdownTimer: null,
   season: null,          // the season shown in the episode list
   galleryIndex: 0,
+  favourites: undefined, // the briefing watchlist: undefined while loading, null if unreadable
+  redrawFavourite: null, // updates the ☆/★ button on the show being viewed
 };
 
 const $ = (id) => document.getElementById(id);
@@ -134,6 +136,27 @@ async function api(path, signal) {
     response = await fetch(path, { signal });
   } catch (error) {
     if (error.name === "AbortError") throw error;
+    throw new Error("Can't reach the Showfinder server. Is tvmaze_app.py still running?");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Something went wrong. Try again.");
+  return data;
+}
+
+/**
+ * Ask our server to change something (send the briefing, edit favourites).
+ * The X-Showfinder-Action header proves to the server that this page sent it: see from_our_page()
+ * in tvmaze_app.py.
+ */
+async function apiPost(path, action, body = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Showfinder-Action": action },
+      body: JSON.stringify(body),
+    });
+  } catch {
     throw new Error("Can't reach the Showfinder server. Is tvmaze_app.py still running?");
   }
   const data = await response.json().catch(() => ({}));
@@ -345,6 +368,132 @@ function renderRecent() {
 }
 
 // ======================================================================================
+// Favourites and the TV briefing
+// ======================================================================================
+
+// The favourites are the briefing's watchlist in automation/config.json. Entries added here
+// have an ID; ones typed into config.json by hand may only have a name, so match on either.
+
+async function loadFavourites() {
+  try {
+    state.favourites = (await api("/api/watchlist")).favourites;
+  } catch {
+    state.favourites = null;   // the panel says so; the rest of the page still works
+  }
+  renderFavourites();
+}
+
+function findFavourite(show) {
+  return (state.favourites || []).find((fav) =>
+    fav.id != null ? fav.id === show.id : fav.name.toLowerCase() === show.name.toLowerCase());
+}
+
+/** Add or remove a show. Returns the new list, or throws with a readable message. */
+async function changeFavourite(action, show) {
+  const data = await apiPost("/api/watchlist", "watchlist", { action, id: show.id, name: show.name });
+  state.favourites = data.favourites;
+  renderFavourites();
+}
+
+function renderFavourites() {
+  state.redrawFavourite?.();
+  const box = $("favourites");
+  if (state.favourites === null) {
+    box.replaceChildren(el("span", { class: "briefing-note" }, "Couldn't read your favourites from automation/config.json."));
+    return;
+  }
+  if (state.favourites.length === 0) {
+    box.replaceChildren(el("span", { class: "briefing-note" }, "No favourites yet. Open a show and press ☆ Add to favourites."));
+    return;
+  }
+  box.replaceChildren(...state.favourites.map((fav) => {
+    // Shows saved with an ID open directly; name-only ones are searched for, like the examples.
+    const open = () => (fav.id != null ? openShow(fav.id) : searchAndOpen(fav.name));
+    return el("span", { class: "chip favourite" },
+      el("button", { type: "button", class: "favourite-open", onClick: open }, `★ ${fav.name}`),
+      fav.id != null && el("button", {
+        type: "button", class: "favourite-remove", title: `Remove ${fav.name} from favourites`,
+        "aria-label": `Remove ${fav.name} from favourites`,
+        onClick: async (event) => {
+          event.currentTarget.disabled = true;
+          try { await changeFavourite("remove", fav); } catch (error) { showBriefingResult("error", error.message); }
+        },
+      }, "×"));
+  }));
+}
+
+/** The ☆ / ★ button on a show page. */
+function favouriteButton(show) {
+  const button = el("button", { type: "button", class: "button favourite-toggle" });
+  const draw = () => {
+    if (!Array.isArray(state.favourites)) {   // still loading, or config.json couldn't be read
+      button.disabled = true;
+      button.textContent = state.favourites === null ? "Favourites unavailable" : "☆ Favourites…";
+      return;
+    }
+    button.disabled = false;
+    const isFavourite = Boolean(findFavourite(show));
+    button.textContent = isFavourite ? "★ Remove from favourites" : "☆ Add to favourites";
+    button.classList.toggle("is-favourite", isFavourite);
+    button.setAttribute("aria-pressed", String(isFavourite));
+    button.title = isFavourite ? "Stop including this show in your TV briefing" : "Include this show in your TV briefing";
+  };
+  button.addEventListener("click", async () => {
+    const existing = findFavourite(show);
+    button.disabled = true;
+    try {
+      // A name-only favourite is removed by name (the server matches it either way).
+      await changeFavourite(existing ? "remove" : "add", show);
+    } catch (error) {
+      button.textContent = error.message;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+    }
+    draw();
+  });
+  state.redrawFavourite = draw;   // so a change made elsewhere (or the first load) updates it
+  draw();
+  return button;
+}
+
+function showBriefingResult(kind, ...content) {
+  const box = $("briefing-result");
+  box.className = `briefing-result is-${kind}`;
+  box.hidden = false;
+  box.replaceChildren(...content);
+}
+
+/** "Send me my briefing": runs the automation on the server, which emails it via Power Automate. */
+async function sendBriefing() {
+  const button = $("briefing-button");
+  button.disabled = true;
+  button.textContent = "Sending…";
+  showBriefingResult("busy", el("span", { class: "spinner", "aria-hidden": "true" }),
+    "Building your briefing. This takes about 20 seconds.");
+  try {
+    const summary = await apiPost("/api/briefing", "briefing");
+    const upcoming = summary.upcoming || [];
+    const headline = summary.sent ? "Sent! Check your inbox." : "Built, but not emailed (send_to_flow is off in config.json).";
+    showBriefingResult("done",
+      el("strong", {}, headline),
+      summary.subject && el("p", { class: "briefing-subject" }, summary.subject),
+      upcoming.length
+        ? el("ul", { class: "briefing-list" }, ...upcoming.map((item) =>
+            el("li", {}, el("b", {}, item.show), ` · ${item.episode} · ${item.when}${item.channel ? ` · ${item.channel}` : ""}`)))
+        : el("p", {}, "None of your favourites are on in the next few days."),
+      el("p", { class: "briefing-note" },
+        `${plural(summary.tv_picks || 0, "TV guide pick")} · ${plural(summary.hidden_gems || 0, "hidden gem")} · ` +
+        `${summary.matched || 0} of ${plural(summary.checked || 0, "show")} matched your search`));
+  } catch (error) {
+    showBriefingResult("error", el("strong", {}, "The briefing wasn't sent. "), error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send me my briefing";
+  }
+}
+
+$("briefing-button").addEventListener("click", sendBriefing);
+
+// ======================================================================================
 // Loading and message states
 // ======================================================================================
 
@@ -426,6 +575,7 @@ function renderHero(show) {
         show.rating ? ratingRing(show.rating) : el("div", { class: "rating-ring" },
           el("div", { class: "caption" }, el("b", {}, "Not rated yet"), "on TVmaze")),
         el("div", { class: "links" },
+          favouriteButton(show),
           show.links.tvmaze && externalLink(show.links.tvmaze, "View on TVmaze", "button primary"),
           show.links.imdb && externalLink(show.links.imdb, "IMDb"),
           show.links.official && externalLink(show.links.official, "Official site"))),
@@ -962,4 +1112,5 @@ document.addEventListener("keydown", (event) => {
 darkMode.addEventListener("change", () => { if (state.show) renderShow(state.show); });
 
 renderExamples();
+loadFavourites();
 route(history.state?.alternatives || []);

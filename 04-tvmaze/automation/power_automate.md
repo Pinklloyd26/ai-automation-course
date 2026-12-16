@@ -64,13 +64,20 @@ If you change these field names in `build_flow_payload()`, update the flow's tri
 | Where | Setting | Purpose |
 |---|---|---|
 | `config.json` | `send_to_flow` | `true` to send the results to the flow, `false` to only write the file |
-| `config.json` → `briefing` | `watchlist` | Your shows: names, or TVmaze ID numbers for an exact match (a name uses TVmaze's best guess, e.g. "The Traitors" finds the US version). The email shows which show was matched |
+| `config.json` → `briefing` | `watchlist` | Your shows: names, TVmaze ID numbers for an exact match (a name uses TVmaze's best guess, e.g. "The Traitors" finds the US version), or `{"id": 83, "name": "The Simpsons"}`. The Showfinder app's ☆/★ button writes that last form for you. The email shows which show was matched |
 | | `days_ahead` | How far ahead counts as "on soon" for highlights, and how many days of TV guide to scan (1–14) |
 | | `calendar_buttons` | `true` to show "Add to Outlook / Google Calendar" buttons on upcoming episodes |
 | | `tv_guide_country`, `tv_guide_picks` | Country for "Best of TV this week" (e.g. `GB`) and how many picks (0 turns it off) |
 | | `hidden_gems` | How many hidden gems to show (0 turns it off) |
 | `.env` (next to the script, git-ignored) | `TVMAZE_FLOW_URL` | The flow's HTTP URL. Copy `.env.example` to create it |
 | Command line | `--no-flow` | Skip sending for one run |
+| Command line | `--summary` | Finish with one `SUMMARY {...}` line of JSON (sent, subject, upcoming episodes, counts, error). The Showfinder app reads this |
+
+## Running it
+
+- **From the command line:** `python 04-tvmaze/automation/tvmaze_automation.py`.
+- **From the Showfinder app:** start `scripts/tvmaze_app.py`, and press **Send me my briefing** on the home page. The app runs this script (with `--summary`) and shows what was sent. It allows only one run at a time, and at most one send a minute. Only the Showfinder page itself can trigger it: another website open in the same browser can't.
+- **Favourites:** each show page in the app has a **☆ Add to favourites** / **★ Remove from favourites** button. It edits `briefing.watchlist` in `config.json` (all other settings are kept). The home page lists the current favourites.
 
 ## The flow URL is a secret
 

@@ -41,6 +41,23 @@ DEFAULT_PORT = 8000
 PORTS_TO_TRY = 10    # if 8000 is taken, try 8001, 8002...
 BROWSER_OPEN_DELAY_SECONDS = 0.5  # give the server a moment to start before opening the browser
 
+# =====================================================================================
+# "Send me my TV briefing" button (used by tvmaze_app.py)
+# =====================================================================================
+
+# The button runs the course automation exactly as a scheduled run would, then reports back.
+# Its own settings (watchlist, search, flow URL) stay in automation/config.json and .env.
+AUTOMATION_SCRIPT = Path(__file__).resolve().parent.parent / "automation" / "tvmaze_automation.py"
+BRIEFING_TIMEOUT_SECONDS = 180   # a normal run takes ~20 seconds; give up well after that
+BRIEFING_COOLDOWN_SECONDS = 60   # stops a double-click (or anything else) sending a pile of emails
+BRIEFING_HEADER = "X-Showfinder-Action"   # only our own page sends this, see tvmaze_app.py
+
+# The favourites (☆/★) button on each show page edits the briefing's watchlist in this file.
+# Shows added from the page are saved as {"id": 83, "name": "The Simpsons"}.
+WATCHLIST_CONFIG = AUTOMATION_SCRIPT.parent / "config.json"
+MAX_FAVOURITES = 50              # the briefing makes one TVmaze call per favourite
+MAX_REQUEST_BYTES = 2000         # a favourites change is tiny; refuse anything bigger
+
 # Windows can map .js to the wrong file type in the registry, so set these explicitly.
 MIME_TYPES = {
     ".js": "text/javascript",
