@@ -6,7 +6,7 @@ buses and roads around HQ, applies the business rules, and shows the result, dis
 
 Each run writes:
   output/commute_report.txt        the position right now, in plain English
-  output/history/*.csv             five history files for the dashboard (kept retention_days)
+  output/history/*.csv             six history files for the dashboard (kept retention_days)
   automation.log                   what happened, with times (adds to the end each run)
 
 Built in the workshop's parts 2 to 8; the README explains how to run, configure and support it.
@@ -109,6 +109,7 @@ def warn(message):
 REQUIRED_SETTINGS = [
     "api_root", "timeout_seconds", "hq_name", "hq_postcode", "hq_location",
     "rail_lines", "bus_routes", "rail_operators", "roads", "stations", "bus_stops",
+    "crowding_stations",
     "road_radius_km", "arrivals_window_minutes", "arrivals_per_direction",
     "good_statuses", "severe_statuses", "peak_windows", "timezone",
     "output_folder", "history_folder", "report_file", "retention_days", "run_every_minutes",
@@ -218,6 +219,12 @@ def check_config(config, file_name="config.json"):
         check_text_list(name, can_be_empty=True)
     check_stops("stations")
     check_stops("bus_stops")
+    # Station busyness (D-46): only stations already in "stations", so every reading has a name to show.
+    check_text_list("crowding_stations", can_be_empty=True)
+    if isinstance(config["crowding_stations"], list) and isinstance(config["stations"], list):
+        station_ids = {stop.get("id") for stop in config["stations"] if isinstance(stop, dict)}
+        unknown = [sid for sid in config["crowding_stations"] if isinstance(sid, str) and sid not in station_ids]
+        need(not unknown, f"crowding_stations must be IDs from stations ({', '.join(unknown)} isn't)")
 
     check_range("road_radius_km", 0, 50, low_included=False)
     check_range("arrivals_window_minutes", 1, 120)
@@ -437,6 +444,23 @@ def arrival_record(arrival, stop, stop_type, zone):
     }
 
 
+def crowding_record(reply, stop, zone):
+    """How busy one station is right now (D-46), from TfL's /Crowding/{id}/Live.
+
+    TfL gives a fraction of its "baseline" (0.14). It's saved as a percentage (14.4) to match the
+    typical-day figures the dashboard compares it with. Checked against the live API on 2026-12-17: only
+    the Underground stations have data; the others answer dataAvailable: false, which is kept as a blank.
+    """
+    available = bool(reply["dataAvailable"])
+    return {
+        "stop_id": stop["id"],
+        "stop_name": stop["name"],
+        "data_available": available,
+        "percent_of_baseline": round(reply["percentageOfBaseline"] * 100, 1) if available else None,
+        "measured_local": local_time(reply.get("timeUtc"), zone) if available else "",
+    }
+
+
 def watched_stops(config):
     """Every station and bus stop in the config, in order, each with its type ("station" or "bus stop").
 
@@ -614,6 +638,21 @@ def fetch_arrivals(config, zone):
     return records
 
 
+def fetch_crowding(config, zone):
+    """How busy each station in crowding_stations is (D-46). One call each; one failing doesn't stop the rest."""
+    names = {stop["id"]: stop["name"] for stop in config["stations"]}
+    records = []
+    for station_id in config["crowding_stations"]:
+        stop = {"id": station_id, "name": names[station_id]}
+        try:
+            reply = get_json(f"/Crowding/{station_id}/Live", config)
+        except TflError as error:
+            warn(f"Busyness for {stop['name']} skipped: {error}")
+            continue
+        records += skip_broken([reply], lambda item, s=stop: crowding_record(item, s, zone), "busyness readings")
+    return records
+
+
 def feeds_for(config, zone):
     """(name, setting it depends on, how to fetch it) for each feed."""
     return [
@@ -623,6 +662,7 @@ def feeds_for(config, zone):
         ("Road status", "roads", lambda: fetch_road_status(config)),
         ("Road disruptions", None, lambda: fetch_road_disruptions(config, zone)),
         ("Arrivals", None, lambda: fetch_arrivals(config, zone)),
+        ("Station busyness", "crowding_stations", lambda: fetch_crowding(config, zone)),
     ]
 
 
@@ -638,7 +678,7 @@ def report_heading(config, run):
             f"{started:%a %d %b %Y, %H:%M} ({run['period']})")
 
 
-def build_report(config, run, lines, road_status, works, works_in_london, arrivals, summary):
+def build_report(config, run, lines, road_status, works, works_in_london, arrivals, summary, crowding=()):
     """The report as text. Nothing is printed here, so the same text goes to screen and file."""
     out = [report_heading(config, run)]
 
@@ -681,6 +721,12 @@ def build_report(config, run, lines, road_status, works, works_in_london, arriva
         for road in road_status:
             out.append(f"   {road['road_name']}: {road['status_description']}")
 
+    if crowding:
+        out.append("\nSTATION BUSYNESS (TfL live, as a % of TfL's baseline; the dashboard compares it with a usual day)")
+        for reading in crowding:
+            figure = f"{reading['percent_of_baseline']:g}%" if reading["data_available"] else "no live data from TfL"
+            out.append(f"   {reading['stop_name']}: {figure}")
+
     out.append(f"\nNEXT DEPARTURES (next {config['arrivals_window_minutes']} minutes, "
                f"up to {config['arrivals_per_direction']} per line and direction)")
     stops = watched_stops(config)
@@ -704,7 +750,8 @@ def failed_report(config, run, summary):
 
 # =====================================================================================
 # 7. Saving: the five history files for the dashboard and the report (workshop Part 7).
-#    Columns and order are the data dictionary in docs/04_solution_design.md.
+#    Columns and order are the data dictionary in docs/04_solution_design.md. crowding.csv was added by D-46;
+#    an existing history folder just gains it on the next run.
 # =====================================================================================
 
 HISTORY_COLUMNS = {
@@ -719,6 +766,7 @@ HISTORY_COLUMNS = {
     "road_disruptions.csv": ["run_id", "disruption_id", "road", "category", "sub_category", "severity",
                              "closes_road", "location", "distance_km", "latitude", "longitude",
                              "start_local", "end_local", "last_updated_local"],
+    "crowding.csv": ["run_id", "stop_id", "stop_name", "data_available", "percent_of_baseline", "measured_local"],  # D-46
 }
 
 # "utf-8-sig" is UTF-8 with a marker at the start. The web dashboard reads it as normal UTF-8, and it stops
@@ -762,7 +810,7 @@ def read_history(path, columns):
 
 
 def save_history(folder, rows_by_file, cutoff_run_id):
-    """Add this run's rows to the five history files and drop rows older than the retention period.
+    """Add this run's rows to the six history files and drop rows older than the retention period.
 
     All or nothing: every file is checked, then every new version is written to a .tmp file, and
     only then are they swapped in. If anything goes wrong first, every history file is left as it was.
@@ -812,7 +860,7 @@ def write_report(path, text):
         raise OutputError(locked_message(path)) from None
 
 
-def history_rows(run_row, lines, road_status, works, arrivals):
+def history_rows(run_row, lines, road_status, works, arrivals, crowding=()):
     """This run's rows for each history file. Every row carries run_id, which links the files."""
     run_id = {"run_id": run_row["run_id"]}
     return {
@@ -821,6 +869,7 @@ def history_rows(run_row, lines, road_status, works, arrivals):
         "arrivals.csv": [{**run_id, **arrival} for arrival in arrivals],
         "road_status.csv": [{**run_id, **road} for road in road_status],
         "road_disruptions.csv": [{**run_id, **work} for work in works],
+        "crowding.csv": [{**run_id, **reading} for reading in crowding],
     }
 
 
@@ -832,13 +881,14 @@ LINE_FEEDS = ("Rail lines", "Bus routes", "National Rail")
 
 
 def planned_calls(config):
-    """How many TfL calls a run makes if nothing needs retrying (16 with the standard config).
+    """How many TfL calls a run makes if nothing needs retrying (19 with the standard config).
 
     One each for rail lines, bus routes and National Rail (if any are listed), one per road, one
-    for road disruptions, and one per station and bus stop. docs/04_solution_design.md, "TfL calls per run".
+    for road disruptions, one per station and bus stop, and one per station in crowding_stations (D-46).
+    docs/04_solution_design.md, "TfL calls per run".
     """
     return (sum(1 for setting in ("rail_lines", "bus_routes", "rail_operators") if config[setting])
-            + len(config["roads"]) + 1 + len(watched_stops(config)))
+            + len(config["roads"]) + 1 + len(watched_stops(config)) + len(config["crowding_stations"]))
 
 
 def fetch_feeds(config, zone):
@@ -863,7 +913,7 @@ def fetch_feeds(config, zone):
 def apply_rules(results, config, now):
     """Apply business rules 1 to 4 to what was fetched, with one log line per feed (EG_02 2.8).
 
-    Returns (lines, road status, nearby road works, every road work in London, arrivals kept).
+    Returns (lines, road status, nearby road works, every road work in London, arrivals kept, busyness).
     """
     lines = []
     for name in LINE_FEEDS:
@@ -890,16 +940,23 @@ def apply_rules(results, config, now):
     arrivals = arrivals_to_keep(all_arrivals, config["arrivals_window_minutes"], config["arrivals_per_direction"])
     if "Arrivals" in results:
         logging.info(f"Arrivals: {len(arrivals)} kept of {len(all_arrivals)} due")
-    return lines, road_status, works, works_in_london, arrivals
+
+    crowding = results.get("Station busyness", [])
+    if "Station busyness" in results:
+        logging.info("Station busyness: " + (", ".join(
+            f"{reading['stop_name']} {reading['percent_of_baseline']:g}%" if reading["data_available"]
+            else f"{reading['stop_name']} no data" for reading in crowding) or "none returned"))
+    return lines, road_status, works, works_in_london, arrivals, crowding
 
 
-def save_outputs(config, now, run_row, lines, road_status, works, arrivals, report):
+def save_outputs(config, now, run_row, lines, road_status, works, arrivals, report, crowding=()):
     """Save the history and the report. Returns False if a file couldn't be written (the run then fails)."""
     retention_cutoff = (now - timedelta(days=config["retention_days"])).strftime("%Y%m%d-%H%M%S")
     report_name = (Path(config["output_folder"]) / config["report_file"]).as_posix()
     try:
         added, removed = save_history(SCRIPT_FOLDER / config["history_folder"],
-                                      history_rows(run_row, lines, road_status, works, arrivals), retention_cutoff)
+                                      history_rows(run_row, lines, road_status, works, arrivals, crowding),
+                                      retention_cutoff)
         say(f"History updated: {len(HISTORY_COLUMNS)} files, {added} rows added, {removed} old rows removed")
         write_report(SCRIPT_FOLDER / config["output_folder"] / config["report_file"], report)
         say(f"Report written to {report_name}")
@@ -927,7 +984,7 @@ def run_once(config):
     logging.info(f"Run started (run {run['run_id']}, {run['period']})")
 
     results, failed = fetch_feeds(config, zone)
-    lines, road_status, works, works_in_london, arrivals = apply_rules(results, config, now)
+    lines, road_status, works, works_in_london, arrivals, crowding = apply_rules(results, config, now)
 
     # Roads and stops are fetched one at a time and a failure there is only a warning, so with no
     # network every feed "succeeds" with nothing in it. What counts is whether TfL answered at all.
@@ -947,13 +1004,14 @@ def run_once(config):
                "arrivals_recorded": len(arrivals)}
 
     if got_data:
-        report = build_report(config, run, lines, road_status, works, len(works_in_london), arrivals, summary)
+        report = build_report(config, run, lines, road_status, works, len(works_in_london), arrivals, summary,
+                              crowding)
         print("\n" + report)
     else:
         report = failed_report(config, run, summary)
 
     # Save. A failed run still gets its runs.csv row, so monitoring can see it.
-    if not save_outputs(config, now, run_row, lines, road_status, works, arrivals, report):
+    if not save_outputs(config, now, run_row, lines, road_status, works, arrivals, report, crowding):
         status = "failed"
 
     finish = (f"Run completed: {status}, {calls['made']} calls, {calls['failed']} failed, "
@@ -967,7 +1025,8 @@ def describe_watch_list(config):
     """The 'selection' log line (the workshop's 'league selected')."""
     return (f"Watching {len(config['rail_lines'])} rail lines, {len(config['bus_routes'])} bus routes, "
             f"{len(config['rail_operators'])} operators, {len(config['roads'])} roads, "
-            f"{len(config['stations'])} stations, {len(config['bus_stops'])} bus stops near {config['hq_postcode']}")
+            f"{len(config['stations'])} stations, {len(config['bus_stops'])} bus stops near {config['hq_postcode']}, "
+            f"busyness at {len(config['crowding_stations'])} stations")
 
 
 def run_main(arguments=None):

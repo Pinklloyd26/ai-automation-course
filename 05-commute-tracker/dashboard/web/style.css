@@ -297,26 +297,57 @@ button.link:hover { background: none; text-decoration: underline; }
 .chips .status { white-space: nowrap; }
 .road-chip { display: inline-flex; gap: 6px; align-items: center; }
 
-/* ---- Status over time ---- */
-.strips { display: grid; }
-.strip-row { display: grid; grid-template-columns: 170px minmax(0, 1fr) 260px; gap: 18px; align-items: center;
-             padding: 9px 0; border-top: 1px solid var(--grid); }
-.strip-row:first-child { border-top: 0; }
-.strip-name { font-weight: 650; }
-.strip-sub { font-size: 13px; color: var(--ink-2); }
-.strip-summary .status { white-space: normal; }
-svg.strip { width: 100%; height: 26px; display: block; }
-.blk { cursor: default; }
-.blk:hover { opacity: 0.65; }
-.blk.good { fill: var(--good); } .blk.warning { fill: var(--warning); } .blk.serious { fill: var(--serious); }
-.blk.critical { fill: var(--critical); } .blk.none { fill: var(--grid); }
-.strip-axis { border-top: 0; padding-top: 0; }
-.strip-ticks { position: relative; height: 16px; font-size: 11px; color: var(--ink-2); }
-.strip-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
-.strip-ticks .now-mark { transform: translateX(-100%); font-weight: 650; }
-.swatch.blk-good { background: var(--good); } .swatch.blk-warning { background: var(--warning); }
-.swatch.blk-critical { background: var(--critical); } .swatch.blk-none { background: var(--grid); }
-@media (max-width: 900px) { .strip-row { grid-template-columns: 1fr; gap: 6px; } }
+/* ---- Status over time (D-48): spells on a real time axis. Good service is a thin line; problems are thick,
+   labelled bars; a dashed line is a gap in the checks; peak hours are shaded behind every row. ---- */
+.tl { --tl-label: 170px; --tl-now: 250px; --tl-gap: 18px; position: relative; }
+.tl-head, .tl-row { display: grid; grid-template-columns: var(--tl-label) minmax(0, 1fr) var(--tl-now); gap: 6px var(--tl-gap); align-items: center; }
+.tl-row { position: relative; z-index: 1; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.tl-row:last-child { border-bottom: 0; }
+.tl-axis { position: relative; height: 40px; border-bottom: 1px solid var(--border); }
+.tl-tick { position: absolute; left: var(--l); bottom: 5px; transform: translateX(-50%); font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.tl-tick.major { color: var(--ink); font-weight: 650; }
+.tl-tick.now { transform: translateX(-100%); color: var(--accent); font-weight: 700; }
+.tl-band-name { position: absolute; left: var(--l); top: 2px; transform: translateX(-50%); font-size: 11px; font-weight: 700;
+                letter-spacing: 0.07em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
+.tl-bands { position: absolute; z-index: 0; top: 40px; bottom: 0; pointer-events: none;
+            left: calc(var(--tl-label) + var(--tl-gap)); right: calc(var(--tl-now) + var(--tl-gap)); }
+.tl-band { position: absolute; top: 0; bottom: 0; left: var(--l); width: var(--w); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.tl-grid { position: absolute; top: 0; bottom: 0; left: var(--l); width: 1px; background: color-mix(in srgb, var(--border) 70%, transparent); }
+.tl-grid.major { background: var(--border); width: 2px; }
+.tl-name { font-weight: 650; }
+.tl-sub { font-size: 13px; color: var(--ink-2); }
+.tl-now .status { white-space: normal; }
+.tl-now .tl-sub { margin-top: 3px; }
+.tl-track { position: relative; height: 34px; }
+.tl-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed color-mix(in srgb, var(--ink-2) 45%, transparent); }
+.tl-spell { position: absolute; top: 2px; bottom: 2px; left: var(--l); width: var(--w); border-radius: 6px; overflow: hidden;
+            display: flex; align-items: center; gap: 6px; padding: 0 8px; white-space: nowrap; font-size: 13px; font-weight: 650;
+            box-shadow: 0 0 0 1px var(--surface); cursor: default; transition: filter 0.15s; }
+.tl-spell:hover { filter: brightness(1.12); }
+.tl-spell.good { top: 13px; bottom: 13px; padding: 0; border-radius: 4px; background: color-mix(in srgb, var(--good) 70%, var(--surface)); box-shadow: none; }
+.tl-spell.no-time .tl-when, .tl-spell.no-words .tl-text, .tl-spell.no-icon .tl-icon { display: none; }
+.tl-spell.no-words, .tl-spell.no-icon { justify-content: center; padding: 0; }
+.tl-spell.warning { background: var(--warning); color: #241a00; }
+.tl-spell.serious { background: var(--serious); color: #2a1000; }
+.tl-spell.critical { background: var(--critical); color: #ffffff; }
+.tl-icon { display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; border-radius: 50%; font-size: 11px; font-weight: 800;
+           background: rgba(0, 0, 0, 0.18); }
+.tl-when { font-weight: 500; opacity: 0.85; }
+.tl-quiet { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 0 4px; font-size: 14px; color: var(--ink-2); }
+.tl-quiet strong { color: var(--ink); }
+.big-tick.small { width: 22px; height: 22px; font-size: 13px; }
+.tl-key-mark { display: inline-block; width: 26px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+.tl-key-mark.good { height: 6px; vertical-align: 2px; background: color-mix(in srgb, var(--good) 70%, var(--surface)); }
+.tl-key-mark.warning { background: var(--warning); } .tl-key-mark.critical { background: var(--critical); }
+.tl-key-mark.gap { height: 0; border-top: 2px dashed var(--ink-2); vertical-align: 3px; border-radius: 0; }
+.tl-key-mark.peak { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+@media (max-width: 900px) {
+  .tl { --tl-label: 110px; --tl-now: 0px; }
+  .tl-head, .tl-row { grid-template-columns: var(--tl-label) minmax(0, 1fr); }
+  .tl-head > :last-child { display: none; }
+  .tl-bands { right: 0; }
+  .tl-now { grid-column: 2; }
+}
 
 .share { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
 .share-bar { display: inline-block; width: 64px; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; }
@@ -506,14 +537,15 @@ svg.strip { width: 100%; height: 26px; display: block; }
 .commute {
   display: grid; gap: 22px 28px;
   grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr);
-  grid-template-areas: "map dis" "deps roads"; align-items: start;
+  grid-template-areas: "map dis" "trends trends" "deps roads"; align-items: start;
 }
 .commute-map { grid-area: map; }
 .disruptions { grid-area: dis; }
+.trends { grid-area: trends; }
 .departures { grid-area: deps; }
 .roads-works { grid-area: roads; }
-@media (max-width: 1200px) { .commute { grid-template-columns: 1fr; grid-template-areas: "dis" "map" "deps" "roads"; } }
-.departures, .roads-works { border-top: 1px solid var(--border); padding-top: 18px; }
+@media (max-width: 1200px) { .commute { grid-template-columns: 1fr; grid-template-areas: "dis" "map" "trends" "deps" "roads"; } }
+.trends, .departures, .roads-works { border-top: 1px solid var(--border); padding-top: 18px; }
 .roads-works { border-left: 1px solid var(--border); padding-left: 28px; }
 @media (max-width: 1200px) { .roads-works { border-left: 0; padding-left: 0; } }
 
@@ -596,6 +628,69 @@ svg.dot-mark { width: 10px; height: 10px; flex: none; display: inline-block; }
 .dep-board .empty-board { color: #8b9a94; font-size: 13px; padding: 8px 0; }
 @keyframes due-pulse { 50% { opacity: 0.45; } }
 @keyframes board-flip { from { transform: rotateX(80deg); opacity: 0.2; } to { transform: none; opacity: 1; } }
+
+/* Getting busier or quieter? (D-46): station busyness on the left, lines better or worse on the right.
+   Busier and worse are amber, quieter and better green, always with an arrow and words. */
+.trends-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 44px; }
+@media (max-width: 1000px) { .trends-grid { grid-template-columns: 1fr; } }
+.trend-part h3 { margin: 4px 0 10px; display: flex; align-items: center; gap: 8px; }
+.trend-part h3 svg.line-mark { width: 18px; height: 18px; }
+.trend-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  border: 1px solid var(--border); white-space: nowrap; color: var(--ink);
+}
+.trend-pill .trend-arrow { font-size: 15px; line-height: 1; }
+.trend-pill.up { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 16%, transparent); }
+.trend-pill.up .trend-arrow { color: light-dark(#8a5a00, var(--warning)); }
+.trend-pill.down { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.trend-pill.down .trend-arrow { color: var(--good-text); }
+.trend-pill.flat { color: var(--ink-2); }
+.section-head .trend-pill { font-size: 15px; padding: 5px 14px; align-self: center; }
+
+/* Station busyness: one level per row, shown four ways at once (people icons, word, colour, bar length) */
+.trend-summary { font-size: 17px; line-height: 1.5; margin: 6px 0 16px; max-width: 75ch; }
+.busy-scale { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-2);
+              margin: 0 6px 4px calc(112px + 160px + 28px + 6px); }
+.busy-key { display: inline-flex; align-items: center; gap: 6px; }
+.busy-key-tick { width: 3px; height: 12px; border-radius: 2px; background: var(--ink); }
+.busy-row {
+  --level: var(--ink-2);
+  display: grid; grid-template-columns: 112px 160px minmax(80px, 1fr); grid-template-areas: "name badge bar" "words words words";
+  gap: 8px 14px; align-items: center; padding: 12px 6px; border-bottom: 1px solid var(--border); transition: background-color 0.2s;
+}
+.busy-row.quiet { --level: var(--good); }
+.busy-row.busy { --level: var(--warning); }
+.busy-row.very-busy { --level: var(--critical); }
+.busy-row:first-of-type { border-top: 1px solid var(--border); }
+.busy-row:hover { background: var(--hover); }
+.busy-name { grid-area: name; font-weight: 650; font-size: 15px; }
+.busy-badge { grid-area: badge; display: flex; align-items: center; gap: 10px; }
+.busy-people { width: 55px; height: 21px; flex: none; }
+.busy-people .on { fill: var(--level); }
+.busy-people .off { fill: none; stroke: var(--ink-2); stroke-width: 1.2; opacity: 0.6; }
+.busy-level { font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.busy-words { grid-area: words; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.busy-bar { grid-area: bar; position: relative; height: 10px; border-radius: 5px; background: var(--panel-2); }
+.busy-fill {
+  position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 5px; background: var(--level);
+  transition: width 0.6s ease-out;
+}
+.busy-usual { position: absolute; top: -4px; bottom: -4px; left: var(--u); width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+@media (max-width: 560px) {
+  .busy-row { grid-template-columns: 1fr auto; grid-template-areas: "name badge" "bar bar" "words words"; }
+  .busy-scale { margin-left: 6px; }
+}
+.trend-list { display: grid; border-top: 1px solid var(--border); }
+.trend-row {
+  position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center;
+  padding: 12px 6px 12px 18px; border-bottom: 1px solid var(--border); transition: background-color 0.2s;
+}
+.trend-row::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: var(--line, var(--accent)); }
+.trend-row:hover { background: var(--hover); }
+.trend-row.calm { grid-template-columns: 1fr; font-size: 18px; }
+.trend-row .dis-name { font-size: 15px; }
+.trend-what { font-size: 14px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .busy-fill { transition: none; } }
 
 /* Roads and works */
 .road-pills { display: flex; flex-wrap: wrap; gap: 12px; }

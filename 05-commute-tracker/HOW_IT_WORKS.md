@@ -65,7 +65,8 @@ The endpoints each run uses:
 | `/Road/a40/Status`, `/Road/a406/Status` | How TfL rates each main road as a whole | 2 |
 | `/Road/all/Disruption` | Every road work in London (about 80) | 1 |
 | `/StopPoint/{id}/Arrivals` | The next departures at a station or bus stop | 10 (one per stop) |
-| | **Total per run** | **16** |
+| `/Crowding/{id}/Live` | How busy a station is right now (Underground stations only), added by D-46 | 3 (one per station) |
+| | **Total per run** | **19** |
 
 **Reading the JSON.** A reply is nested data, read the same way as a Python dictionary:
 
@@ -101,9 +102,9 @@ A script that runs from start to finish with no one watching. That's what makes 
 |---|---|---|
 | 1. Read settings | Load `config.json`: the lines, routes, stations, stops and roads to watch, the radius, the peak times, and so on. Command-line options (e.g. `--road-radius-km 3`) can change one run | Config files, separating settings from code; `argparse` |
 | 2. Check settings | Every problem is listed at once, in plain English, before TfL is called. A typo should never produce a half-right report | Validation |
-| 3. Fetch | The 16 calls in Part 1. If one stop fails, the rest still count, and the run is marked *partial* | API integration |
+| 3. Fetch | The 19 calls in Part 1. If one stop fails, the rest still count, and the run is marked *partial* | API integration |
 | 4. Apply the rules | The five business rules below | Business rules |
-| 5. Save | Write the report, and add to the five history files (all five or none, so they always match) | Output |
+| 5. Save | Write the report, and add to the six history files (all six or none, so they always match) | Output |
 | 6. Log | Every step goes in `automation.log` with a time and a level: INFO, WARNING or ERROR | Logging |
 | 7. Exit code | `0` ok, `2` partial, `1` failed, so a scheduler can tell how it went | Monitoring |
 
@@ -179,7 +180,7 @@ talks to TfL:
 | Browser asks | Server does |
 |---|---|
 | `GET /` | Sends the page (HTML, CSS and JavaScript from `web/`) |
-| `GET /api/dashboard?range=7d&period=all` | Reads the five history files, works out every figure, replies with JSON |
+| `GET /api/dashboard?range=7d&period=all` | Reads the six history files, works out every figure, replies with JSON |
 | `GET /api/map` | Replies with the shapes of the lines for the map |
 
 The page asks again every minute, so new runs appear by themselves. Nothing needs refreshing by hand.
@@ -190,7 +191,7 @@ Each page answers one question, in words first and then a picture.
 
 | Page | The question it answers |
 |---|---|
-| **Your commute** | Can I get in right now? A map of your lines, the disruptions, next departures and road works on one page |
+| **Your commute** | Can I get in right now? A map of your lines, the disruptions, next departures and road works on one page. Plus "Getting busier or quieter?": how busy the stations are against the last check and a usual day, and which lines are running better or worse than an hour ago (D-46) |
 | **Live map** | What's happening around HQ, at a glance? |
 | **Lines** | Which lines let me down, and when? |
 | **Buses and waits** | If I go to the stop now, how long will I wait? |
@@ -259,7 +260,7 @@ JSON about line status, road status, road works and live departures. Python asks
 reads it like a dictionary.
 
 **Why every 15 minutes?**
-That's often enough to build a useful history, and only 16 calls a time: well inside TfL's limit for callers
+That's often enough to build a useful history, and only 19 calls a time: well inside TfL's limit for callers
 without a key.
 
 **Where's the logic?**

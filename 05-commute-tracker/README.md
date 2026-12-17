@@ -54,7 +54,9 @@ Leave about a minute between runs you start by hand: TfL limits back-to-back cal
 Live map, Lines, Buses and waits, Roads and Data health, and it picks up new runs by itself every minute. It
 opens in dark green; the Theme button in the sidebar switches to light, and Collapse folds the sidebar to icons. The first time,
 it spends about a minute fetching the shapes of the lines for the map from TfL, then reuses them for 30 days.
-Options: `--port 8800`, `--no-browser`, `--refresh-map` (fetch the map shapes again), `--config`. Details:
+Your commute also answers "Getting busier or quieter?" (D-46): station busyness against the check before and a
+usual day, and which lines are running better or worse than an hour ago. It needs about an hour of checks.
+Options: `--port 8800`, `--no-browser`, `--refresh-map` (fetch the map shapes and usual busyness again), `--config`. Details:
 [dashboard specification](docs/15_dashboard_specification.md).
 
 ### Command-line options
@@ -76,7 +78,7 @@ To run it unattended, use Windows Task Scheduler: steps in the
 1. **Read and check the settings** in `config.json`. Every problem is listed at once, in plain English, and
    the run stops before calling TfL. Why: a typo should never produce a half-right report.
 2. **Check the output folders** can be written to, for the same reason.
-3. **Ask TfL**: 16 calls in all (see [Inputs](#inputs)). If one station, stop or road fails, the rest still
+3. **Ask TfL**: 19 calls in all (see [Inputs](#inputs)). If one station, stop or road fails, the rest still
    count, and the run is marked *partial*. Slow or busy replies are retried, but never so much that a run makes
    more than 20 calls.
 4. **Apply the business rules:**
@@ -88,7 +90,7 @@ To run it unattended, use Windows Task Scheduler: steps in the
    5. **Period:** AM peak, PM peak, off-peak or weekend.
 
    Planned events (e.g. a closure next week) are kept for the dashboard but don't count as disruption now.
-5. **Write the outputs:** the report, the five history files (all five or none), and the log.
+5. **Write the outputs:** the report, the six history files (all six or none), and the log.
 6. **Finish with an exit code** a scheduler can read: `0` ok, `2` partial, `1` failed.
 
 Rules in detail: [solution design](docs/04_solution_design.md#business-rules-in-detail).
@@ -107,7 +109,8 @@ Rules in detail: [solution design](docs/04_solution_design.md#business-rules-in-
 | Road status | A40, North Circular (A406): the status of the whole road | 2 (one per road) |
 | Road disruptions | Every road work across London (about 80), filtered to those near HQ | 1 |
 | Live arrivals | Next departures at 6 stations and 4 bus stops | 10 (one per stop) |
-| **Total** | | **16** |
+| Station busyness (D-46) | How busy Harlesden, North Acton and Park Royal are right now (TfL has this for Underground stations only) | 3 (one per station) |
+| **Total** | | **19** (16 before D-46) |
 
 Requests carry only TfL's line, stop and road IDs and a generic User-Agent
 (`ai-automation-course-commute-monitor/1.0`). Nothing personal is sent, and neither is the HQ postcode.
@@ -157,7 +160,7 @@ NEXT DEPARTURES (next 30 minutes, up to 3 per line and direction)
 Run: ok, 16 calls, 0 failed, 0 warnings, 4.4 s. Powered by TfL Open Data.
 ```
 
-The log from the run just before it, 16 seconds earlier (real lines, a few left out):
+The log from the run just before it, 16 seconds earlier (real lines, a few left out; from before D-46 added busyness, which adds a `Station busyness:` line and 3 calls):
 
 ```
 2026-12-17 10:28:16 - INFO - Script started
@@ -190,6 +193,7 @@ TfL: the number of retries, the 20-call limit and the User-Agent (decisions D-30
 | `roads` | Roads whose overall status is reported (may be empty) | a40, a406 |
 | `stations` | Stations whose departures are shown (`id` and `name` each) | Harlesden (Underground); Harlesden (Overground); North Acton; Park Royal; Willesden Junction (Overground); Acton Main Line |
 | `bus_stops` | Bus stops whose departures are shown (`id` and `name` each) | Barretts Green Road (U) and (W); Central Middlesex Hospital (C) and (A) |
+| `crowding_stations` | Stations (IDs from `stations`) whose busyness is checked, one call each (may be empty) | Harlesden (Underground), North Acton, Park Royal |
 | `road_radius_km` | Road works closer than this to HQ count as nearby (rule 3) | 5 |
 | `arrivals_window_minutes` | Show departures due within this many minutes (rule 4) | 30 |
 | `arrivals_per_direction` | At most this many per stop, line and direction (rule 4) | 3 |
@@ -198,7 +202,7 @@ TfL: the number of retries, the 20-call limit and the User-Agent (decisions D-30
 | `peak_windows` | Peak periods; start included, end excluded (rule 5) | AM peak 07:00–10:00, PM peak 16:00–19:00 |
 | `timezone` | Local time used for every time shown or saved | Europe/London |
 | `output_folder` | Where the report goes (relative to the script) | output |
-| `history_folder` | Where the five history files go | output/history |
+| `history_folder` | Where the six history files go | output/history |
 | `report_file` | The report's file name | commute_report.txt |
 | `retention_days` | History rows older than this are removed | 90 |
 | `run_every_minutes` | Interval for `--every` when no number is given | 15 |
@@ -252,8 +256,10 @@ Every message, with its fix: [support guide](docs/11_support_and_handover.md#com
 - **Road status covers a whole road:** the A40 can show "Serious" because of works miles away. The
   distance-filtered road works are the better measure, so the report shows both and labels them.
 - **Distances** are measured from the postcode's centre, as the crow flies.
-- **No TfL key:** fine at 16 calls every 15 minutes. Many runs close together hit TfL's limit; those runs are
-  partial, and never go over 20 calls.
+- **No TfL key:** fine at 19 calls every 15 minutes. Many runs close together hit TfL's limit; those runs are
+  partial, and never go over 20 calls. With 19 planned, a run has room for only one retry (D-46).
+- **Busyness is for Underground stations only,** and there's no data on how full buses are: TfL doesn't publish
+  either. Buses are judged by their waits instead.
 - **Runs only while the PC is on and awake.** Gaps show in `runs.csv`.
 - **The dashboard is for this PC only** (127.0.0.1). Sharing it is improvement I-04.
 - **The street map comes from OpenStreetMap** (D-40): the browser loads the pictures for the area on screen,

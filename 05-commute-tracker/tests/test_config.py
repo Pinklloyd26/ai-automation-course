@@ -105,6 +105,9 @@ cases = [
     ("timezone made up", lambda c: c.update(timezone="Europe/Atlantis"), "timezone must be a time zone name"),
     ("run_every_minutes = 1", lambda c: c.update(run_every_minutes=1), "run_every_minutes must be at least 5"),
     ("report_file blank", lambda c: c.update(report_file=" "), "report_file must not be blank"),
+    ("crowding_stations as text (D-46)", lambda c: c.update(crowding_stations="940GZZLUHSN"), "crowding_stations must be a list"),
+    ("crowding station not in stations (D-46)", lambda c: c["crowding_stations"].append("940GZZLUVIC"),
+     "crowding_stations must be IDs from stations (940GZZLUVIC isn't)"),
 ]
 for label, change, expected in cases:
     message = problems_with(change)
@@ -119,8 +122,11 @@ check("TC-17", "Through main(): exit 1, names the file used, no traceback",
 
 # ----- TC-18: empty optional lists are allowed ----------------------------------------------
 check("TC-18", "bus_routes empty: accepted (feed skipped at run time)", problems_with(lambda c: c.update(bus_routes=[])) == "")
-check("TC-18", "roads, rail_operators, stations, bus_stops empty: accepted",
-      problems_with(lambda c: c.update(roads=[], rail_operators=[], stations=[], bus_stops=[])) == "")
+check("TC-18", "roads, rail_operators, stations, bus_stops, crowding_stations empty: accepted",
+      problems_with(lambda c: c.update(roads=[], rail_operators=[], stations=[], bus_stops=[], crowding_stations=[])) == "")
+check("TC-18", "crowding_stations empty: accepted, and a run plans 3 fewer calls (16) (D-46)",
+      problems_with(lambda c: c.update(crowding_stations=[])) == ""
+      and cm.planned_calls({**GOOD, "crowding_stations": []}) == cm.planned_calls(GOOD) - 3 == 16)
 
 # ----- TC-12: command-line overrides --------------------------------------------------------
 options = cm.read_options(["--road-radius-km", "3", "--arrivals-window", "10"])

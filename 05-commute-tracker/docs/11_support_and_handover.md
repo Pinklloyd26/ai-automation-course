@@ -16,7 +16,7 @@ your help?" This is the runbook for that person.
 
 Every 15 minutes, `commute_monitor.py` asks TfL for the status of the lines, buses, operators and roads around
 Bighams HQ, plus the next arrivals at nearby stations and stops. It applies the rules in `config.json`, writes a
-plain-English report, adds the results to five history CSV files, and logs what it did. A local web dashboard reads
+plain-English report, adds the results to six history CSV files, and logs what it did. A local web dashboard reads
 the history: `python dashboard/dashboard_server.py` opens it in the browser (Ctrl+C in its window stops it).
 
 ## Run it

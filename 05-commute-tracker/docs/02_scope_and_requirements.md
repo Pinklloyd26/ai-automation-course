@@ -22,7 +22,7 @@
   disruptions, live arrivals
 - Business rules for disruption, severity, distance, arrival window and peak periods
 - `config.json` for every setting, plus command-line options for one-off overrides
-- Output: a snapshot report, five history CSV files, a log file
+- Output: a snapshot report, five history CSV files (six since D-46 added station busyness), a log file
 - Testing, with results recorded
 - A local web dashboard reading the history files, with a live map (D-38, D-39; it replaced the planned Power BI dashboard)
 - Full documentation (this folder)

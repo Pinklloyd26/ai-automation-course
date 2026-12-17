@@ -5,11 +5,11 @@
 ```
  config.json ─┐
               ▼
-     ┌───────────────────┐   HTTPS GET (about 16 calls)   ┌─────────────────────┐
+     ┌───────────────────┐   HTTPS GET (about 19 calls)   ┌─────────────────────┐
      │ commute_monitor.py│ ─────────────────────────────▶ │ TfL Unified API     │
      │                   │ ◀───────────────────────────── │ api.tfl.gov.uk      │
      │ 1 check config    │            JSON                └─────────────────────┘
-     │ 2 fetch 6 feeds   │
+     │ 2 fetch 7 feeds   │
      │ 3 apply rules     │──▶ output/commute_report.txt    (right now, plain English)
      │ 4 save history    │──▶ output/history/*.csv  ──────▶ web dashboard (D-38)
      │ 5 log             │──▶ automation.log
@@ -41,7 +41,8 @@ One script, one config file, one API, no database. The dashboard (D-38) is a sep
         ├── line_status.csv
         ├── arrivals.csv
         ├── road_status.csv
-        └── road_disruptions.csv
+        ├── road_disruptions.csv
+        └── crowding.csv          (station busyness, D-46)
 ```
 
 ## TfL calls per run
@@ -57,7 +58,8 @@ All calls are `GET https://api.tfl.gov.uk/...`, with a 10 second timeout, User-A
 | Road status | `/Road/{id}/Status` | 1 per road (2) | One unknown road in a list fails the whole call (404), hence one per road |
 | Road disruptions | `/Road/all/Disruption` | 1 | About 80 across London; filtered by distance |
 | Arrivals | `/StopPoint/{id}/Arrivals` | 1 per station or stop (10) | Unknown ID gives 404 |
-| **Total** | | **16** | Under the 20-call limit in NFR-06 |
+| Station busyness (D-46) | `/Crowding/{id}/Live` | 1 per station in `crowding_stations` (3) | Only Underground stations have data; Overground and National Rail answer `dataAvailable: false` |
+| **Total** | | **19** | Under the 20-call limit in NFR-06; leaves room for 1 retry (D-46) |
 
 TfL replies carry `Cache-Control: max-age=30`, so data is at most a minute old when fetched. A 15-minute
 cycle doesn't repeat cached replies.
@@ -71,7 +73,7 @@ cycle doesn't repeat cached replies.
 | 429 | Wait 2 s, retry, up to 2 times, within the run's retry budget (D-37); then treat as failed | partial |
 
 **Retry budget (D-37):** retries only use what's left of 20 calls after the run's planned calls (4 with the
-standard config), so a run never breaks NFR-06, even when TfL is busy for a long time.
+standard config, 4 before D-46), so a run never breaks NFR-06, even when TfL is busy for a long time.
 | Other 4xx/5xx, timeout, no connection | WARNING for that feed; carry on with the others | partial |
 | TfL answered no call at all (e.g. no network) | ERROR; report replaced by a NO DATA notice; still recorded in `runs.csv` | failed (D-33) |
 | A configured ID missing from a 200 reply | WARNING naming it | partial |
@@ -109,7 +111,7 @@ UTF-8 CSV (with a byte-order mark, so Excel shows it correctly: D-32) with a hea
 | hour | 8 | 0–23 |
 | period | AM peak | Rule 5 |
 | status | ok | ok / partial / failed |
-| calls_made | 16 | |
+| calls_made | 19 | |
 | calls_failed | 0 | |
 | warnings | 0 | |
 | duration_seconds | 4.2 | |
@@ -178,11 +180,23 @@ UTF-8 CSV (with a byte-order mark, so Excel shows it correctly: D-32) with a hea
 | start_local, end_local | ISO times (end may be empty) |
 | last_updated_local | ISO time |
 
+### crowding.csv: one row per station in `crowding_stations` per run (D-46)
+
+| Column | Example |
+|---|---|
+| run_id | 20261217-200659 |
+| stop_id | 940GZZLUHSN |
+| stop_name | Harlesden (Underground) |
+| data_available | true (false when TfL has no live figure; the next two are then blank) |
+| percent_of_baseline | 12.5 (TfL's `percentageOfBaseline` 0.125, as a percentage) |
+| measured_local | 2026-12-17T20:01:00 (when TfL measured it) |
+'s *typical* busyness for each 15 minutes of the week isn't history, so it isn't here: the dashboard fetches it once a month into `output/crowding_typical.json` (see the dashboard specification).
+
 **Retention:** each run reads each file, drops rows whose run is older than `retention_days`, adds the new
 rows, writes to a temporary file, then swaps it in. If the swap fails (e.g. the file is open in Excel), the
 original is untouched and the run stops with a clear message (NFR-08).
 
-**All or nothing (D-34):** all five files are checked for a lock first, then all five temporary files are
+**All or nothing (D-34):** all six files are checked for a lock first, then all six temporary files are
 written, and only then are they swapped in. So a locked file leaves *every* history file unchanged, and
 the dashboard never sees one file updated without the others. If a file's header doesn't match these columns,
 the run stops rather than mix layouts.

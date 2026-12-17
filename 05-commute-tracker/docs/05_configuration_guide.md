@@ -39,6 +39,7 @@ and scheduling (`--every`). `input()` isn't used: it would block an unattended r
 | `roads` | list of text | `["a40", "a406"]` | TfL road IDs; may be empty | 404 per road → WARNING |
 | `stations` | list of objects | See below | `id` and `name` each not blank | Structure; 404 → WARNING |
 | `bus_stops` | list of objects | See below | As stations | As stations |
+| `crowding_stations` (D-46) | list of text | `["940GZZLUHSN", "940GZZLUNAN", "940GZZLUPKR"]` | IDs from `stations` whose busyness is checked, 1 TfL call each; may be empty (feed skipped). TfL only has data for Underground stations (checked 2026-12-17) | Each must be in `stations` |
 | `road_radius_km` | number | `5` | More than 0, up to 50 | Range |
 | `arrivals_window_minutes` | number | `30` | 1–120 | Range |
 | `arrivals_per_direction` | whole number | `3` | 1–10 | Range |
@@ -92,10 +93,14 @@ messages, taken from the tests in `tests/test_config.py` and `evidence/part5_con
 | Wrong type | `- arrivals_per_direction must be a whole number (it's "three")` |
 | Peak window | `- peak_windows "AM peak" must be two HH:MM times, start before end` |
 | Several at once | `Stopped: config.json has 3 problems:` followed by one line each |
+| Busyness station not watched | `- crowding_stations must be IDs from stations (940GZZLUVIC isn't)` |
 | Output folder | `Stopped: couldn't create or write to the output_folder ...\Z:\nowhere. Check the path in the config` |
 
 Every one ends the run with exit code 1, before any TfL call. Empty `bus_routes`, `rail_operators`, `roads`,
-`stations` or `bus_stops` are allowed: that feed is skipped with a note.
+`stations`, `bus_stops` or `crowding_stations` are allowed: that feed is skipped with a note.
+
+**Calls per run:** each station in `crowding_stations` adds one TfL call. With the standard config a run plans 19 of 20 (NFR-06), leaving room for one retry. Adding stations, stops, roads or busyness stations eats into that
+(the log warns if a config plans more than 20).
 
 ## Changing a setting safely
 

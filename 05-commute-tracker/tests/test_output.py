@@ -1,5 +1,5 @@
 """
-Output and logging tests (workshop Part 7): the report, the five history files, retention,
+Output and logging tests (workshop Part 7): the report, the six history files, retention,
 a locked file, failed runs and what goes into automation.log.
 
 No TfL calls: a fake TfL stands in for requests.get and answers with small, made-up replies in
@@ -85,6 +85,10 @@ def fake_reply(path, config):
         road = path.split("/")[2]
         return [{"id": road, "displayName": road.upper(), "statusSeverity": "Good",
                  "statusSeverityDescription": "No Exceptional Delays"}]
+    if path.startswith("/Crowding/"):      # D-46: Park Royal answers "no data", as some real stations do
+        if path.split("/")[2] == "940GZZLUPKR":
+            return {"dataAvailable": False, "percentageOfBaseline": 0, "timeUtc": None, "timeLocal": None}
+        return {"dataAvailable": True, "percentageOfBaseline": 0.14396887, "timeUtc": utc(-1), "timeLocal": ""}
     if path.startswith("/StopPoint/"):
         return [{"modeName": "bus", "lineName": "187", "platformName": "", "towards": "Harlesden",
                  "destinationName": "Central Middlesex Hospital", "timeToStation": seconds,
@@ -172,12 +176,12 @@ code, out, log = run()
 check("TC-01", "Normal run: exit 0", code == 0)
 check("TC-01", "Report written, starting with the COMMUTE TO header",
       report_path.exists() and report_path.read_text(encoding="utf-8").startswith("COMMUTE TO BIGHAMS HQ"))
-check("TC-01", "All 5 history files created, each with its header from the data dictionary",
+check("TC-01", "All 6 history files created, each with its header from the data dictionary",
       all((history / name).exists() and raw(name).splitlines()[0] == ",".join(columns)
           for name, columns in cm.HISTORY_COLUMNS.items()))
 runs = rows("runs.csv")
-check("TC-01", "runs.csv: 1 row, status ok, 16 calls, 0 failed",
-      len(runs) == 1 and runs[0]["status"] == "ok" and runs[0]["calls_made"] == "16" and runs[0]["calls_failed"] == "0")
+check("TC-01", "runs.csv: 1 row, status ok, 19 calls (16 + 3 busyness, D-46), 0 failed",
+      len(runs) == 1 and runs[0]["status"] == "ok" and runs[0]["calls_made"] == "19" and runs[0]["calls_failed"] == "0")
 check("TC-01", "runs.csv counts: 1 line disrupted, 1 road work nearby, 1 closing a road",
       runs[0]["lines_disrupted"] == "1" and runs[0]["road_works_nearby"] == "1" and runs[0]["road_closures_nearby"] == "1")
 check("TC-01", "line_status.csv: one row per line, route and operator (6 + 7 + 2 = 15)", len(rows("line_status.csv")) == 15)
@@ -188,13 +192,28 @@ check("TC-01", "Every row in every file carries this run's run_id",
 order = ["Script started", "Configuration loaded from config.json", "Watching 6 rail lines",
          "Run started (run", "Rail lines: 6 checked, 1 disrupted (Central: Minor Delays)",
          "Bus routes: 7 checked, 0 disrupted", "Road works: 2 across London, 1 within 5 km, 1 closing a road",
-         "Arrivals: ", "History updated: 5 files", f"Report written to {report_path.as_posix()}",
-         "Run completed: ok, 16 calls, 0 failed", "Script completed (exit code 0)"]
+         "Arrivals: ", "Station busyness: ", "History updated: 6 files", f"Report written to {report_path.as_posix()}",
+         "Run completed: ok, 19 calls, 0 failed", "Script completed (exit code 0)"]
 positions = [log.find(text) for text in order]
 check("TC-01", "Log shows start -> config -> selection -> counts per feed -> files -> finished, in order",
       -1 not in positions and positions == sorted(positions))
 check("TC-01", "Log lines use the course format (date time - LEVEL - message)",
       all(len(entry) > 22 and entry[4] == "-" and entry[19:22] == " - " for entry in log.splitlines()))
+
+# ----- TC-40: station busyness (D-46) -------------------------------------------------------
+busy = {row["stop_id"]: row for row in rows("crowding.csv")}
+check("TC-40", "crowding.csv: one row per station in crowding_stations (3), in this run",
+      list(busy) == config["crowding_stations"] and all(row["run_id"] == runs[0]["run_id"] for row in busy.values()))
+check("TC-40", "TfL's 0.14396887 saved as 14.4 (a percentage), with the station's name and a local time",
+      busy["940GZZLUHSN"]["percent_of_baseline"] == "14.4" and busy["940GZZLUHSN"]["data_available"] == "true"
+      and busy["940GZZLUHSN"]["stop_name"] == "Harlesden (Underground)" and len(busy["940GZZLUHSN"]["measured_local"]) == 19)
+check("TC-40", "A station with no data is kept, marked false, with blanks (not 0%)",
+      busy["940GZZLUPKR"]["data_available"] == "false" and busy["940GZZLUPKR"]["percent_of_baseline"] == ""
+      and busy["940GZZLUPKR"]["measured_local"] == "")
+report_text = report_path.read_text(encoding="utf-8")
+check("TC-40", "Report lists busyness: 14.4% for Harlesden, 'no live data' for Park Royal; logged at INFO",
+      "STATION BUSYNESS" in report_text and "Harlesden (Underground): 14.4%" in report_text
+      and "Park Royal: no live data from TfL" in report_text and "INFO - Station busyness: Harlesden (Underground) 14.4%" in log)
 
 # ----- NC-03: CSV format --------------------------------------------------------------------
 check("NC-03", "Files start with the UTF-8 marker (utf-8-sig, D-32)", (history / "runs.csv").read_bytes()[:3] == b"\xef\xbb\xbf")
@@ -278,17 +297,17 @@ check("TC-29", "Report says no road works within 5 km", "no road works within 5 
 code, out, log = run(busy=1)
 check("TC-24", "One 429 then 200: run still ok (exit 0)", code == 0)
 check("TC-24", "Retry logged as a WARNING", "WARNING - TfL busy (429) on /Line/" in log)
-check("TC-24", "runs.csv counts the retry as a call (17)", rows("runs.csv")[-1]["calls_made"] == "17")
-code, out, log = run(busy=3)
-check("TC-24", "429 three times on the first feed: that feed fails, run is partial (exit 2)", code == 2)
+check("TC-24", "runs.csv counts the retry as a call (20)", rows("runs.csv")[-1]["calls_made"] == "20")
+code, out, log = run(busy=2)
+check("TC-24", "429 twice on the first feed (its retry is the run's only one, D-46): that feed fails, run is partial (exit 2)", code == 2)
 check("TC-24", "runs.csv records 'partial' and 1 failed call",
       rows("runs.csv")[-1]["status"] == "partial" and rows("runs.csv")[-1]["calls_failed"] == "1")
 
 # ----- TC-37: TfL busy for a long time: retries can't push a run past 20 calls (B8, D-37) ---
-check("TC-37", "Standard config plans 16 calls", cm.planned_calls(config) == 16)
+check("TC-37", "Standard config plans 19 calls (16 + 3 busyness, D-46)", cm.planned_calls(config) == 19)
 code, out, log = run(busy=100)
 last = rows("runs.csv")[-1]
-check("TC-37", "TfL busy on every call: no more than 20 calls made (16 planned + 4 retries)",
+check("TC-37", "TfL busy on every call: no more than 20 calls made (19 planned + 1 retry)",
       last["calls_made"] == "20")
 check("TC-37", "...run recorded as failed (nothing answered), no traceback",
       code == 1 and last["status"] == "failed" and "Traceback" not in out)
@@ -296,7 +315,7 @@ check("TC-37", "...log says once (not for every call) that the retries are used 
       log.count("this run's retries are used up") == 1)
 code, out, log = run(busy=6)
 last = rows("runs.csv")[-1]
-check("TC-37", "Busy for the first 6 calls: 4 retries used, then the budget stops retries; under 21 calls",
+check("TC-37", "Busy for the first 6 calls: the 1 retry used, then the budget stops retries; under 21 calls",
       int(last["calls_made"]) <= 20 and last["status"] == "partial")
 
 # ----- TC-23: no network --------------------------------------------------------------------

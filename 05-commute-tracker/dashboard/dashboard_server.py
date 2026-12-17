@@ -1,10 +1,11 @@
 """
 Commute dashboard: a small local web server that shows the commute monitor's history in a browser.
 
-It reads the five history CSV files that commute_monitor.py writes, works out the figures for each
+It reads the six history CSV files that commute_monitor.py writes, works out the figures for each
 page (Now, Live map, Lines, Buses and waits, Roads, Data health), and serves them to a page in web/.
 It never changes the history. Its only internet calls are to TfL, about once a month, to get the shapes
-of the lines for the map (D-39); they are saved to output/map_geometry.json.
+of the lines for the map (D-39) and a usual day's station busyness (D-46); they are saved to
+output/map_geometry.json and output/crowding_typical.json.
 
 Run it from the 05-commute-tracker folder:
     python dashboard/dashboard_server.py                 opens http://127.0.0.1:8765/ in your browser
@@ -72,7 +73,7 @@ MODE_ORDER = {"tube": 0, "elizabeth-line": 1, "overground": 2, "national-rail": 
 # =====================================================================================
 
 def read_all_history(history_folder):
-    """All five history files as lists of dicts (text values). A missing file is just empty.
+    """All six history files as lists of dicts (text values). A missing file is just empty.
 
     (The monitor has its own read_history(), which reads one file to add to it. This one only reads.)
     """
@@ -238,7 +239,44 @@ def status_history(items, blocks):
     return cells
 
 
-def lines_page(history, runs, blocks):
+def spells(items, every_minutes, now):
+    """items: (started_local, level, status) in time order -> spells of one status: [{start, end, level, status}].
+
+    A spell runs from its first check to the next check with a different status (D-48). If the next check is more
+    than two intervals away, the monitor wasn't running: the spell ends one interval after its last check and the
+    gap is left out, so the page can show "no checks" there instead of guessing.
+    """
+    step = timedelta(minutes=every_minutes)
+    out = []
+    for i, (started, level, status) in enumerate(items):
+        at = datetime.fromisoformat(started)
+        following = datetime.fromisoformat(items[i + 1][0]) if i + 1 < len(items) else None
+        end = following if following and following - at <= 2 * step else min(at + step, max(now, at))
+        text = lambda moment: moment.strftime("%Y-%m-%dT%H:%M:%S")      # noqa: E731
+        if out and out[-1]["level"] == level and out[-1]["status"] == status and out[-1]["end"] == text(at):
+            out[-1]["end"] = text(end)
+        else:
+            out.append({"start": text(at), "end": text(end), "level": level, "status": status})
+    return out
+
+
+def spell_summary(line_spells):
+    """How long the problems lasted, and what's happening now (status, level and since when)."""
+    minutes = sum((datetime.fromisoformat(s["end"]) - datetime.fromisoformat(s["start"])).total_seconds() / 60
+                  for s in line_spells if s["level"] != "good")
+    last = line_spells[-1] if line_spells else None
+    return {"problem_minutes": round(minutes),
+            "now": {"status": last["status"], "level": last["level"], "since": last["start"]} if last else None}
+
+
+def timeline_window(runs, now):
+    """The time the timelines cover: from the hour of the first check in the range to now."""
+    first = min((datetime.fromisoformat(run["started_local"]) for run in runs), default=now)
+    return {"start": first.replace(minute=0, second=0).strftime("%Y-%m-%dT%H:%M:%S"),
+            "end": now.strftime("%Y-%m-%dT%H:%M:%S")}
+
+
+def lines_page(history, runs, blocks, every_minutes=15, now=None):
     """For each line: how often it had problems, what kind, when, and its status over time."""
     by_id = {run["run_id"]: run for run in runs}
     groups = defaultdict(list)
@@ -255,6 +293,8 @@ def lines_page(history, runs, blocks):
             cell[0] += yes(row["disrupted"])
             cell[1] += 1
         latest = rows[-1]
+        items = [(by_id[row["run_id"]]["started_local"], line_level(row), row["status"]) for row in rows]
+        line_spells = spells(items, every_minutes, now or datetime.fromisoformat(items[-1][0]))
         lines.append({
             "id": latest["line_id"], "name": name, "mode": mode, "checks": len(rows), "problems": len(problems),
             "severe": sum(yes(row["severe"]) for row in rows),
@@ -262,12 +302,12 @@ def lines_page(history, runs, blocks):
             "last_problem": by_id[problems[-1]["run_id"]]["started_local"] if problems else None,
             "latest_status": latest["status"], "latest_level": line_level(latest),
             "by_period": dict(by_period),
-            "history": status_history([(by_id[row["run_id"]]["started_local"], line_level(row), row["status"])
-                                       for row in rows], blocks),
+            "history": status_history(items, blocks),
+            "spells": line_spells, **spell_summary(line_spells),            # the timeline (D-48)
         })
     lines.sort(key=lambda line: (-line["problems"] / line["checks"], -line["severe"],
                                  MODE_ORDER.get(line["mode"], 9), line["name"]))
-    return {"blocks": blocks, "lines": lines}
+    return {"blocks": blocks, "lines": lines, "window": timeline_window(runs, now or datetime.now())}
 
 
 def waits_page(history, run_ids, run_hour, config):
@@ -320,7 +360,7 @@ def compass(hq, lat, lon):
     return COMPASS[int((angle + 22.5) // 45) % 8]
 
 
-def roads_page(history, runs, blocks, config):
+def roads_page(history, runs, blocks, config, now=None):
     """Road works near HQ (where, which way, how long), and how each main road was rated over time."""
     by_id = {run["run_id"]: run for run in runs}
     latest_id = max(by_id, default=None)
@@ -341,13 +381,16 @@ def roads_page(history, runs, blocks, config):
     roads = []
     for name, rows in rows_by_road.items():
         latest = rows[-1]
+        items = [(by_id[row["run_id"]]["started_local"], road_level(row["status"]),
+                  row["status_description"] or row["status"]) for row in rows]
+        road_spells = spells(items, config["run_every_minutes"], now or datetime.fromisoformat(items[-1][0]))
         roads.append({"name": name, "checks": len(rows),
                       "problems": sum(road_level(row["status"]) != "good" for row in rows),
                       "latest_status": latest["status"], "latest_description": latest["status_description"],
                       "latest_level": road_level(latest["status"]),
-                      "history": status_history([(by_id[row["run_id"]]["started_local"], road_level(row["status"]),
-                                                  row["status_description"] or row["status"]) for row in rows], blocks)})
-    return {"blocks": blocks,
+                      "history": status_history(items, blocks),
+                      "spells": road_spells, **spell_summary(road_spells)})      # the timeline (D-48)
+    return {"blocks": blocks, "window": timeline_window(runs, now or datetime.now()),
             "works": sorted(works.values(), key=lambda w: (not w["now"], w["distance_km"] is None, w["distance_km"])),
             "roads": roads}
 
@@ -372,8 +415,180 @@ def health_page(runs):
     }
 
 
-def build_dashboard(history, config, now, range_name="7d", period="all"):
-    """Everything the page shows, as one JSON-ready dict."""
+# ---- Getting busier or quieter? Running better or worse? (D-46) ----
+# These compare the latest check with earlier ones, so they always use the whole history, not the filters.
+# The thresholds are judgement calls, kept here so they're easy to find and change.
+
+DAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]   # TfL's names, Monday first like weekday()
+BUSY_CHANGE_POINTS = 2       # busyness moving this much since the last check counts as busier or quieter
+USUAL_MARGIN = 0.25          # 25% above or below the usual level for this time counts as busier or quieter
+USUAL_MIN_POINTS = 2         # ...but only if it's at least this many points away (very quiet times are jumpy)
+PREVIOUS_WITHIN_MINUTES = 45 # a "last check" older than this is too old to compare with
+COMPARE_AFTER_MINUTES = 45   # lines are compared with a check at least this long before the latest one...
+COMPARE_WITHIN_MINUTES = 180 # ...and no more than this long before
+WAIT_WINDOW_MINUTES = 60     # waits: the last hour against the hour before it
+WAIT_CHANGE_MINUTES = 2      # a typical wait moving this much counts as longer or shorter
+MIN_CHECKS_PER_WINDOW = 2    # fewer checks than this in either hour and a wait isn't compared
+# How busy, in words (D-46, reworked after Nick's review): against the station's own usual rush hour (the busiest
+# 15 minutes of its usual week), because "half as busy as rush hour" means something and TfL's raw figure doesn't.
+BUSY_FROM = 0.40             # from 40% of the usual rush hour: "Busy"
+VERY_BUSY_FROM = 0.85        # from 85%: "Very busy", about rush-hour crowds
+
+
+def busy_level(share):
+    """'quiet', 'busy' or 'very busy' from a share of the station's usual rush hour (None if unknown)."""
+    if share is None:
+        return None
+    return "very busy" if share >= VERY_BUSY_FROM else "busy" if share >= BUSY_FROM else "quiet"
+
+
+def usual_busyness(typical, station_id, moment):
+    """TfL's typical busyness for this station, day and 15-minute slot, as a percentage (or None)."""
+    days = ((typical or {}).get("stations") or {}).get(station_id) or {}
+    slots = days.get(DAY_CODES[moment.weekday()])
+    slot = (moment.hour * 60 + moment.minute) // 15
+    return slots[slot] if slots and slot < len(slots) else None
+
+
+def busier_or_quieter(value, compared_with, margin_points):
+    if value is None or compared_with is None:
+        return None
+    if value - compared_with >= margin_points:
+        return "busier"
+    if compared_with - value >= margin_points:
+        return "quieter"
+    return "steady"
+
+
+def crowding_trends(history, config, typical, run_times):
+    """For each station in crowding_stations: busyness now, at the check before, and on a usual day."""
+    readings = defaultdict(list)
+    for row in history.get("crowding", []):
+        if yes(row["data_available"]) and row["run_id"] in run_times:
+            readings[row["stop_id"]].append(row)
+    names = {stop["id"]: stop["name"] for stop in config["stations"]}
+    stations = []
+    for station_id in config.get("crowding_stations", []):
+        rows = sorted(readings.get(station_id, []), key=lambda row: row["run_id"])
+        entry = {"id": station_id, "name": names.get(station_id, station_id), "now": None}
+        stations.append(entry)
+        if not rows:
+            continue
+        latest = rows[-1]
+        at = run_times[latest["run_id"]]
+        value = to_float(latest["percent_of_baseline"])
+        usual = usual_busyness(typical, station_id, at)
+        week = ((typical or {}).get("stations") or {}).get(station_id) or {}
+        before = rows[-2] if len(rows) > 1 else None
+        if before and (at - run_times[before["run_id"]]).total_seconds() > PREVIOUS_WITHIN_MINUTES * 60:
+            before = None
+        previous = to_float(before["percent_of_baseline"]) if before else None
+        usual_margin = None if usual is None else max(USUAL_MIN_POINTS, usual * USUAL_MARGIN)
+        peak = max((max(slots) for slots in week.values() if slots), default=None)
+        share = round(value / peak, 2) if peak else None
+        entry.update({
+            "now": value, "at": at.strftime("%Y-%m-%dT%H:%M:%S"), "usual": usual, "peak": peak,
+            "share": share,                                               # of the usual rush hour, 1.0 = as busy
+            "usual_share": round(usual / peak, 2) if peak and usual is not None else None,
+            "level": busy_level(share),
+            "previous": previous,
+            "previous_at": run_times[before["run_id"]].strftime("%Y-%m-%dT%H:%M:%S") if before else None,
+            "trend": busier_or_quieter(value, previous, BUSY_CHANGE_POINTS),
+            "vs_usual": busier_or_quieter(value, usual, usual_margin) if usual_margin else None,
+        })
+    trends = [s["trend"] for s in stations if s.get("trend")]
+    if not trends:
+        headline = None
+    elif trends.count("busier") > trends.count("quieter"):
+        headline = "busier"
+    elif trends.count("quieter") > trends.count("busier"):
+        headline = "quieter"
+    else:
+        headline = "steady"
+    return {"headline": headline, "stations": stations, "has_typical": bool((typical or {}).get("stations"))}
+
+
+def typical_waits(history, run_ids):
+    """line name (lower case) -> typical wait over these checks: the soonest departure per stop and direction,
+    averaged per check, then over the checks. Also how many checks it's based on."""
+    soonest = {}
+    for row in history["arrivals"]:
+        if row["run_id"] in run_ids:
+            key = (row["run_id"], row["line_name"].lower(), row["stop_id"], row["direction"])
+            minutes = to_int(row["minutes_away"])
+            soonest[key] = min(minutes, soonest.get(key, minutes))
+    per_check = defaultdict(lambda: defaultdict(list))
+    for (run_id, line, _stop, _direction), minutes in soonest.items():
+        per_check[line][run_id].append(minutes)
+    return {line: (average([sum(w) / len(w) for w in checks.values()]), len(checks))
+            for line, checks in per_check.items()}
+
+
+def service_trends(history, run_times):
+    """Is each line, route and operator running better or worse than an hour or so ago?
+
+    Its TfL status now against a check COMPARE_AFTER..COMPARE_WITHIN minutes earlier, and its typical wait in
+    the last hour against the hour before. A change of status counts first; if the status is the same, the wait decides.
+    """
+    if not run_times:
+        return {"ready": False}
+    latest_id = max(run_times)
+    latest = run_times[latest_id]
+    earlier = [run_id for run_id, at in run_times.items()
+               if COMPARE_AFTER_MINUTES * 60 <= (latest - at).total_seconds() <= COMPARE_WITHIN_MINUTES * 60]
+    if not earlier:
+        return {"ready": False}
+    then_id = max(earlier)
+    status = {run_id: {} for run_id in (latest_id, then_id)}
+    for row in history["line_status"]:
+        if row["run_id"] in status:
+            status[row["run_id"]][row["line_id"]] = row
+
+    def checks_aged(low, high):
+        """The checks that ran between `low` and `high` minutes before the latest one (latest = 0)."""
+        return {run_id for run_id, at in run_times.items() if low <= (latest - at).total_seconds() / 60 < high}
+    recent = typical_waits(history, checks_aged(0, WAIT_WINDOW_MINUTES))
+    before = typical_waits(history, checks_aged(WAIT_WINDOW_MINUTES, 2 * WAIT_WINDOW_MINUTES))
+
+    lines = []
+    for line_id, row in status[latest_id].items():
+        old = status[then_id].get(line_id)
+        level_now, level_then = line_level(row), line_level(old) if old else None
+        change = 0 if old is None else (LEVEL_RANK[level_now] > LEVEL_RANK[level_then]) - (LEVEL_RANK[level_now] < LEVEL_RANK[level_then])
+        wait_now, checks_now = recent.get(row["line_name"].lower(), (None, 0))
+        wait_then, checks_then = before.get(row["line_name"].lower(), (None, 0))
+        wait_change = None
+        if checks_now >= MIN_CHECKS_PER_WINDOW and checks_then >= MIN_CHECKS_PER_WINDOW:
+            wait_change = round(wait_now - wait_then, 1)
+        if change:
+            verdict = "worse" if change > 0 else "better"
+        elif wait_change is not None and abs(wait_change) >= WAIT_CHANGE_MINUTES:
+            verdict = "worse" if wait_change > 0 else "better"
+        else:
+            verdict = "same"
+        lines.append({"id": line_id, "name": row["line_name"], "mode": row["mode"], "verdict": verdict,
+                      "status": row["status"], "level": level_now,
+                      "then_status": old["status"] if old else None, "then_level": level_then,
+                      "wait_now": round(wait_now, 1) if wait_change is not None else None,
+                      "wait_then": round(wait_then, 1) if wait_change is not None else None,
+                      "wait_change": wait_change})
+    order = {"worse": 0, "better": 1, "same": 2}
+    lines.sort(key=lambda line: (order[line["verdict"]], MODE_ORDER.get(line["mode"], 9), line["name"]))
+    return {"ready": True, "since": run_times[then_id].strftime("%Y-%m-%dT%H:%M:%S"),
+            "better": sum(line["verdict"] == "better" for line in lines),
+            "worse": sum(line["verdict"] == "worse" for line in lines), "lines": lines}
+
+
+def trends_page(history, config, typical):
+    """Both halves of the 'Getting busier or quieter?' panel on the Commute page."""
+    run_times = {run["run_id"]: datetime.fromisoformat(run["started_local"]) for run in history["runs"]
+                 if run["status"] != "failed"}
+    return {"crowding": crowding_trends(history, config, typical, run_times),
+            "services": service_trends(history, run_times)}
+
+
+def build_dashboard(history, config, now, range_name="7d", period="all", typical=None):
+    """Everything the page shows, as one JSON-ready dict. `typical` is TfL's usual busyness (D-46), if loaded."""
     if range_name not in RANGES:
         range_name = "7d"
     if period not in PERIODS:
@@ -393,9 +608,10 @@ def build_dashboard(history, config, now, range_name="7d", period="all"):
                     "first": min((run["started_local"] for run in runs), default=None),
                     "last": max((run["started_local"] for run in runs), default=None)},
         "now": now_page(history, config, now),
-        "lines": lines_page(history, runs, blocks),
+        "trends": trends_page(history, config, typical) if history["runs"] else None,
+        "lines": lines_page(history, runs, blocks, config["run_every_minutes"], now),
         "waits": waits_page(history, run_ids, run_hour, config),
-        "roads": roads_page(history, runs, blocks, config),
+        "roads": roads_page(history, runs, blocks, config, now),
         "health": health_page(runs),
     }
 
@@ -540,6 +756,84 @@ def load_map_geometry(config, map_state, refresh=False, say=print):
 
 
 # =====================================================================================
+# 3b. A usual day's busyness (D-46): TfL's typical profile for each station in crowding_stations
+# =====================================================================================
+# Like the map shapes, this hardly changes, so it's fetched once, saved to output/crowding_typical.json and
+# reused for TYPICAL_MAX_AGE_DAYS. The live readings come from the monitor (crowding.csv), not from here.
+
+TYPICAL_FILE_NAME = "crowding_typical.json"
+TYPICAL_MAX_AGE_DAYS = 30
+
+
+def typical_slots(day):
+    """One day of TfL's profile -> 96 percentages, one per 15 minutes from midnight (or None if any is missing).
+
+    TfL gives {"timeBand": "07:45-08:00", "percentageOfBaseLine": 0.27}; the start time says which slot it is.
+    """
+    slots = [None] * 96
+    for band in day.get("timeBands") or []:
+        hours, minutes = band["timeBand"][:5].split(":")
+        index = (int(hours) * 60 + int(minutes)) // 15
+        if 0 <= index < 96:
+            slots[index] = round(band["percentageOfBaseLine"] * 100, 1)
+    return None if None in slots else slots
+
+
+def fetch_typical_crowding(config, get=tfl_get, pause=MAP_CALL_GAP_SECONDS):
+    """One call per station. A station with no profile (Overground and National Rail, checked 2026-12-17) is left out."""
+    stations = {}
+    for station_id in config["crowding_stations"]:
+        time.sleep(pause)
+        days = {}
+        for day in get(config, f"/Crowding/{station_id}").get("daysOfWeek") or []:
+            slots = typical_slots(day)
+            if slots and day.get("dayOfWeek") in DAY_CODES:
+                days[day["dayOfWeek"]] = slots
+        if days:
+            stations[station_id] = days
+    return {"fetched": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "stations": stations}
+
+
+def load_typical_crowding(config, typical_state, refresh=False, say=print, fetch=None):
+    """Use the saved profile if it's recent and covers the same stations; otherwise fetch it. Never stops the
+    dashboard: without it the panel still shows busyness now and since the last check, just not 'usual'."""
+    if not config["crowding_stations"]:
+        return
+    path = cm.SCRIPT_FOLDER / config["output_folder"] / TYPICAL_FILE_NAME
+    if path.exists() and not refresh:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            with typical_state.lock:
+                typical_state.status, typical_state.data = "ready", data
+            fresh = (time.time() - path.stat().st_mtime) / 86400 < TYPICAL_MAX_AGE_DAYS
+            if fresh and data.get("asked_for") == list(config["crowding_stations"]):
+                return
+        except (OSError, ValueError):
+            pass
+    try:
+        data = (fetch or fetch_typical_crowding)(config)
+        data["asked_for"] = list(config["crowding_stations"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        os.replace(temp, path)
+        with typical_state.lock:
+            typical_state.status, typical_state.data = "ready", data
+        say(f"Usual station busyness saved to {path.name}.")
+    except Exception as error:                     # offline, TfL down, or an unexpected answer
+        say(f"Couldn't fetch the usual station busyness: {error!r}")
+        with typical_state.lock:
+            if typical_state.status != "ready":
+                typical_state.status = "failed"
+
+
+def load_reference_data(config, map_state, typical_state, refresh=False):
+    """The background job at start-up: the map shapes, then a usual day's busyness."""
+    load_map_geometry(config, map_state, refresh)
+    load_typical_crowding(config, typical_state, refresh)
+
+
+# =====================================================================================
 # 4. The web server
 # =====================================================================================
 
@@ -547,6 +841,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     config = None             # set by make_server()
     history_folder = None
     map_state = None
+    typical_state = None      # a usual day's busyness (D-46); same shape as map_state
 
     def do_GET(self):
         if not self.host_is_ours():
@@ -582,8 +877,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             zone = ZoneInfo(self.config["timezone"])
             now = datetime.now(zone).replace(tzinfo=None)
+            with self.typical_state.lock:
+                typical = self.typical_state.data
             data = build_dashboard(read_all_history(self.history_folder), self.config, now,
-                                   first("range", "7d"), first("period", "all"))
+                                   first("range", "7d"), first("period", "all"), typical)
             self.send_bytes(200, json.dumps(data).encode("utf-8"), "application/json; charset=utf-8")
         except Exception as error:                                   # a bug: details in the terminal only
             print(f"Dashboard error: {error!r}")
@@ -613,10 +910,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             super().log_message(format, *args)
 
 
-def make_server(config, port, map_state=None):
+def make_server(config, port, map_state=None, typical_state=None):
     """Start on the first free port from `port` upwards."""
     DashboardHandler.config = config
     DashboardHandler.map_state = map_state or MapState()
+    DashboardHandler.typical_state = typical_state or MapState()
     DashboardHandler.history_folder = cm.SCRIPT_FOLDER / config["history_folder"]
     for candidate in range(port, port + PORTS_TO_TRY):
         try:
@@ -631,16 +929,18 @@ def main(arguments=None):
     parser.add_argument("--config", default=str(cm.DEFAULT_CONFIG), help="settings file (default config.json)")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port to use (default {DEFAULT_PORT})")
     parser.add_argument("--no-browser", action="store_true", help="don't open the browser automatically")
-    parser.add_argument("--refresh-map", action="store_true", help="fetch the map's line shapes from TfL again")
+    parser.add_argument("--refresh-map", action="store_true",
+                        help="fetch the map's line shapes and the usual station busyness from TfL again")
     options = parser.parse_args(arguments)
     try:
         config = cm.check_config(cm.load_config(options.config), Path(options.config).name)
     except cm.ConfigError as error:
         print(f"Stopped: {error}")
         return 1
-    map_state = MapState()
-    server = make_server(config, options.port, map_state)
-    threading.Thread(target=load_map_geometry, args=(config, map_state, options.refresh_map), daemon=True).start()
+    map_state, typical_state = MapState(), MapState()
+    server = make_server(config, options.port, map_state, typical_state)
+    threading.Thread(target=load_reference_data, args=(config, map_state, typical_state, options.refresh_map),
+                     daemon=True).start()
     url = f"http://{HOST}:{server.server_address[1]}/"
     print(f"Commute dashboard running at {url}\nReading {DashboardHandler.history_folder}\nPress Ctrl+C to stop.")
     if not options.no_browser:

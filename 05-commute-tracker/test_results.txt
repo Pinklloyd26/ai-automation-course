@@ -86,6 +86,52 @@ Update, 2026-12-17 (design refinements, D-45): changes from the design review Ni
       run-to-run spread is wider than the difference, so no firm conclusion. Still far below the 50-58%
       before D-42. PASS, with Nick's own browser and narrow windows not run.
 
+Update, 2026-12-17 (getting busier or quieter, D-46): station busyness and better-or-worse trends.
+    Target (written into the tests before they were run): every earlier check still passes, with the
+      call count now 19 (16 + 3 busyness) and 1 retry; TC-40 new: busyness saved as a percentage, a
+      station with no data blank (never 0); trend only against a check within 45 min; usual level for
+      the day and 15 minutes; lines better or worse by status, then by typical wait; "not ready" with one
+      check; usual profile fetched once, reused, refetched if the stations change, no crash offline.
+    Actual: 197/197 pass (26 + 41 + 65 + 65; evidence/dashboard_all_tests.txt). Live, before building:
+      /Crowding/{id}/Live has data for Harlesden, North Acton and Park Royal (Underground) only; the
+      Overground and National Rail stations answer dataAvailable: false; the typical profile is on the
+      same scale (Harlesden, Thursday 19:45: live 14.4, usual 14). No bus busyness in TfL's open data.
+    Live run 20:06 (between two runs of Nick's own monitor, which still runs the old code): exit 0;
+      busyness 12.5, 13.7 and 14.5; 20 calls, because North Acton's departures were slow and used the
+      run's one retry (23.9 s). Dashboard restarted: usual profile fetched (3 calls) and saved.
+    In headless Edge with that real data: Harlesden about usual, North Acton and Park Royal busier than
+      usual, no trend yet (one reading); lines since 19:20: Elizabeth line Severe -> Minor Delays
+      (better), five longer waits, bus 228 shorter; tooltip shows now, last check, usual and peak.
+      With a made-up second reading (in the page only) the arrows show; dark, light and 900 px wide all
+      fit, no sideways scroll, no script errors.
+    PASS. Not run: a trend from two real busyness readings (needs Nick's monitor restarted on the new
+      code), and Nick's own browser.
+
+Update, 2026-12-17 (busyness at a glance, D-47): after Nick's review of the D-46 panel.
+    Target (set before the change): no raw number on screen; each station's level readable from icons,
+      word and colour alone; "normal or not" a separate labelled arrow; a sentence answers the question
+      first; 2 new TC-40 checks (14.4 of a 30.0 rush hour is 48% -> busy; the 40% and 85% boundaries)
+      and every earlier check still passes; no script errors; fits dark, light and 900 px.
+    Actual: 199/199 pass (26 + 41 + 65 + 67). Real data at 20:06: "Park Royal is busy; Harlesden and
+      North Acton are quiet. North Acton and Park Royal are busier than normal for now. Since 19:20,
+      5 services got worse and 2 got better." Harlesden 36% of its rush hour (quiet, normal for now
+      40%). Hover shows the shares and TfL's figures. Dark, light and 900 px: no sideways scroll, no
+      script errors. Person icons enlarged after the first look. PASS; Nick's own browser not run.
+
+Update, 2026-12-17 (lines timeline, D-48): after Nick's review of the Lines page.
+    Target (set before the change): every problem spell shows its start and end time on the page
+      without pointing; an hour axis with "now"; gaps in the checks are not drawn as good service;
+      4 new TC-30 checks (same status joins into one spell; a change starts a new one; a gap of more
+      than two intervals ends a spell one interval after its last check; the last spell ends now)
+      and every earlier check still passes; no script errors; fits dark, light and 900 px.
+    Actual: 203/203 pass (26 + 41 + 65 + 71). Real history, Today: Central "Minor Delays 10:28-now",
+      Bakerloo "Severe Delays 12:20-now", Bus 226 "Special Service 10:28-20:20", Elizabeth line in
+      several spells; 9 lines folded into "Good service all the time". Hover: "Bakerloo: Severe Delays,
+      from Thu 17 Dec 12:20 to now (still going), for 8 h 8 min". Roads page: A40 and A406 "Serious
+      10:28-now". Dark, light, Last 7 days and 900 px: no sideways scroll, no script errors. Fixed on
+      sight after the first look: the good line looked dashed, "20:00" ran into "now", short bars cut
+      their words, "since at 10:28". PASS; Nick's own browser not run.
+
 Evidence key:
   [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
       run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt
@@ -168,7 +214,7 @@ TC-28  History file locked [R]        "...is open in another program (Excel?)"; 
                                                                                   *Real Excel check: Nick, not yet run
 TC-29  Nothing to report [R]          "Good service on every watched line",       As expected                              PASS
                                       "no road works within 5 km"; exit 0
-TC-30  Dashboard figures [R][M]       Every page's figures match a hand count;    27 checks against known history: as      PASS
+TC-30  Dashboard figures [R][M]       Every page's figures match a hand count;    31 checks against known history: as      PASS
        (reworded for D-38)            filters work; empty history ok; every page  expected. Real history: every page drew
                                       draws with no script errors                 in Edge, no script errors. Fixed on
                                                                                   sight: unreadable heatmap numbers, a
@@ -192,6 +238,10 @@ TC-38  Dashboard server safety [R]    127.0.0.1 only; strict policy; 403 other  
 TC-39  Map shapes [R][L]              Fetched once and saved, reused, old kept    Fake TfL: as expected (10 checks). Live  PASS
        (added for D-39)               if TfL offline, plain message if none       fetch: 26 lines, 470 stations, all 10
                                                                                   watched stops placed, 71 s, 150 KB
+TC-40  Busier or quieter, better  Busyness saved per station (no data =      Fake TfL and known history: as expected  PASS
+       or worse [R][L] (D-46)     blank); trends against the check before    (23 checks). Live: 3 readings saved;
+                                  and a usual day; lines by status then      panel drawn from real history
+                                  wait; usual profile cached; no crash
 
 NC-01  No secrets or personal data    No personal data or secrets in outputs;     Requests: only line/stop/road IDs and    PASS
        [R][M]                         requests carry only TfL IDs (reworded,      the generic User-Agent ([R], 147 calls). note 3

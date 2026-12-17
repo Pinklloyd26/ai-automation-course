@@ -115,8 +115,8 @@ write_history(history_folder, HISTORY)
 history = ds.read_all_history(history_folder)
 
 # ----- Reading the files --------------------------------------------------------------------
-check("TC-30", "read_all_history reads all five files (with the UTF-8 marker) by name",
-      sorted(history) == ["arrivals", "line_status", "road_disruptions", "road_status", "runs"]
+check("TC-30", "read_all_history reads all six files (with the UTF-8 marker) by name",
+      sorted(history) == ["arrivals", "crowding", "line_status", "road_disruptions", "road_status", "runs"]
       and len(history["runs"]) == 3 and "run_id" in history["runs"][0])
 check("TC-30", "A missing history folder reads as empty, not an error",
       all(rows == [] for rows in ds.read_all_history(work / "nowhere").values()))
@@ -172,6 +172,24 @@ check("TC-30", "A block keeps its worst status: 1 Dec Suspended (severe); 17 Dec
       m_central["history"][0] == ["critical", "Suspended", 1, 1] and m_central["history"][48] == ["warning", "Minor Delays", 2, 1]
       and m_central["severe"] == 1 and m_central["problems"] == 2)
 
+# ----- Timelines (D-48): spells of one status, with real times ------------------------------
+items = [("2026-12-17T10:30:00", "good", "Good Service"),          # a gap after this check (the monitor stopped)
+         ("2026-12-17T11:30:00", "warning", "Minor Delays"), ("2026-12-17T11:45:00", "warning", "Minor Delays"),
+         ("2026-12-17T12:00:00", "critical", "Severe Delays"), ("2026-12-17T12:15:00", "critical", "Severe Delays")]
+tl = ds.spells(items, 15, datetime(2026, 12, 17, 12, 20))
+check("TC-30", "Spells: checks with the same status join up; a status runs until the next check with a different one",
+      [(s["start"][11:16], s["end"][11:16], s["status"]) for s in tl]
+      == [("10:30", "10:45", "Good Service"), ("11:30", "12:00", "Minor Delays"), ("12:00", "12:20", "Severe Delays")])
+check("TC-30", "Spells: an hour with no checks is left as a gap (10:45 to 11:30), and the last spell ends now (12:20)",
+      tl[0]["end"] != tl[1]["start"] and tl[-1]["end"] == "2026-12-17T12:20:00")
+check("TC-30", "Spells: 50 minutes of problems in all; now Severe Delays (critical) since 12:00",
+      ds.spell_summary(tl) == {"problem_minutes": 50,
+                               "now": {"status": "Severe Delays", "level": "critical", "since": "2026-12-17T12:00:00"}})
+check("TC-30", "Lines and Roads pages carry spells, and a window from the hour of the first check to now",
+      data["lines"]["window"] == {"start": "2026-12-17T08:00:00", "end": "2026-12-17T12:00:00"}
+      and central["spells"][-1]["status"] == "Minor Delays" and central["now"]["level"] == "warning"
+      and data["roads"]["roads"][0]["spells"][0]["level"] == "good")
+
 # ----- Waits page (D-41): per stop and service, typical / shortest / longest ---------------
 waits = data["waits"]
 check("TC-30", "Waits: stops in config order (station, then bus stop)",
@@ -208,6 +226,77 @@ empty = ds.build_dashboard(ds.read_all_history(work / "nowhere"), CONFIG, NOW)
 check("TC-30", "No history yet: the page data still builds (no latest run, no averages)",
       empty["now"] is None and empty["waits"]["overall"] is None and empty["health"]["runs"] == 0)
 check("TC-30", "Whole dashboard turns into JSON", isinstance(json.dumps(data), str))
+
+# =====================================================================================
+# TC-40: getting busier or quieter, running better or worse (D-46)
+# Checks on Thursday 17 Dec at 09:00, 09:30, 09:45, 10:15 and 10:30, plus a failed one at 10:40 (ignored).
+# =====================================================================================
+HSN, NAN, PKR = "940GZZLUHSN", "940GZZLUNAN", "940GZZLUPKR"
+TREND_CONFIG = copy.deepcopy(CONFIG)
+TREND_CONFIG["stations"] = [{"id": HSN, "name": "Harlesden (Underground)"}, {"id": NAN, "name": "North Acton"},
+                            {"id": PKR, "name": "Park Royal"}]
+TREND_CONFIG["crowding_stations"] = [HSN, NAN, PKR]
+T1, T2, T3, T4, T5, T6 = (f"20261217-{t}00" for t in ("0900", "0930", "0945", "1015", "1030", "1040"))
+
+
+def busy(run_id, station, percent):
+    return {"run_id": run_id, "stop_id": station, "stop_name": station, "data_available": str(percent is not None).lower(),
+            "percent_of_baseline": "" if percent is None else percent, "measured_local": ""}
+
+
+TREND_HISTORY = {
+    "runs.csv": [run(r, 9, "AM peak", "ok") for r in (T1, T2, T3, T4, T5)] + [run(T6, 10, "AM peak", "failed")],
+    "line_status.csv": [line(T3, "central", "Central", "Good Service"),
+                        line(T3, "bakerloo", "Bakerloo", "Minor Delays", disrupted=True),
+                        line(T3, "226", "226", "Good Service", mode="bus"),
+                        line(T5, "central", "Central", "Minor Delays", disrupted=True),
+                        line(T5, "bakerloo", "Bakerloo", "Good Service"),
+                        line(T5, "226", "226", "Good Service", mode="bus"),
+                        line(T6, "central", "Central", "Suspended", disrupted=True, severe=True)],
+    # The 226's soonest bus: 3 and 5 min in the earlier hour (09:00, 09:30), 8, 9 and 10 in the last hour
+    "arrivals.csv": [arrival(T1, 3), arrival(T2, 5), arrival(T3, 8), arrival(T4, 9), arrival(T5, 10), arrival(T5, 25)],
+    "crowding.csv": [busy(T4, HSN, 10.0), busy(T5, HSN, 14.4), busy(T1, NAN, 20.0), busy(T5, NAN, 12.0),
+                     busy(T5, PKR, None)],
+}
+write_history(work / "trend_history", TREND_HISTORY)
+trend_history = ds.read_all_history(work / "trend_history")
+TYPICAL = {"stations": {HSN: {"THU": [5.0] * 40 + [30.0] + [5.0] * 55}}}       # 10:00-10:15 is the week's busiest
+trends = ds.build_dashboard(trend_history, TREND_CONFIG, NOW, typical=TYPICAL)["trends"]
+crowd = {s["id"]: s for s in trends["crowding"]["stations"]}
+check("TC-40", "Harlesden: 14.4 now, 10.0 at 10:15 -> getting busier; usual for Thursday 10:30 is 5.0 -> busier than usual",
+      (crowd[HSN]["now"], crowd[HSN]["previous"], crowd[HSN]["trend"], crowd[HSN]["usual"], crowd[HSN]["vs_usual"])
+      == (14.4, 10.0, "busier", 5.0, "busier") and crowd[HSN]["previous_at"] == "2026-12-17T10:15:00")
+check("TC-40", "The week's busiest usual level is given, to scale the bar (30.0)", crowd[HSN]["peak"] == 30.0)
+check("TC-40", "In words: 14.4 is 48% of Harlesden's usual rush hour (30.0) -> 'busy'; normal for now is 17%",
+      (crowd[HSN]["share"], crowd[HSN]["level"], crowd[HSN]["usual_share"]) == (0.48, "busy", 0.17))
+check("TC-40", "Levels: under 40% of rush hour quiet, from 40% busy, from 85% very busy; no usual pattern -> no level",
+      [ds.busy_level(x) for x in (0.39, 0.40, 0.84, 0.85, 1.3, None)] == ["quiet", "busy", "busy", "very busy", "very busy", None]
+      and crowd[NAN]["level"] is None)
+check("TC-40", "North Acton: its check before was 90 minutes earlier (over 45), so no trend; no usual level, so no comparison",
+      crowd[NAN]["now"] == 12.0 and crowd[NAN]["trend"] is None and crowd[NAN]["usual"] is None and crowd[NAN]["vs_usual"] is None)
+check("TC-40", "Park Royal: TfL had no data, so nothing is shown (not 0)", crowd[PKR]["now"] is None)
+check("TC-40", "Headline: one station getting busier, none quieter -> 'busier'; the usual day is known",
+      trends["crowding"]["headline"] == "busier" and trends["crowding"]["has_typical"])
+check("TC-40", "busier_or_quieter: a move under the margin is 'steady'; down by the margin is 'quieter'",
+      ds.busier_or_quieter(11.0, 10.0, 2) == "steady" and ds.busier_or_quieter(8.0, 10.0, 2) == "quieter")
+
+services = trends["services"]
+verdicts = {l["id"]: l for l in services["lines"]}
+check("TC-40", "Lines are compared with 09:45 (the latest check 45 min or more before 10:30); the failed 10:40 check is ignored",
+      services["ready"] and services["since"] == "2026-12-17T09:45:00" and verdicts["central"]["status"] == "Minor Delays")
+check("TC-40", "Central: Good Service -> Minor Delays is worse; Bakerloo: Minor Delays -> Good Service is better",
+      verdicts["central"]["verdict"] == "worse" and verdicts["bakerloo"]["verdict"] == "better"
+      and verdicts["central"]["then_status"] == "Good Service")
+check("TC-40", "Bus 226: same status, but its typical wait went from 4.0 to 9.0 min (the later 25 min bus doesn't count) -> worse",
+      (verdicts["226"]["verdict"], verdicts["226"]["wait_then"], verdicts["226"]["wait_now"], verdicts["226"]["wait_change"])
+      == ("worse", 4.0, 9.0, 5.0))
+check("TC-40", "Worse first, then better; counts 2 worse, 1 better",
+      [l["verdict"] for l in services["lines"]] == ["worse", "worse", "better"] and (services["worse"], services["better"]) == (2, 1))
+only_latest = {name: [row for row in rows if row["run_id"] == T5] for name, rows in trend_history.items()}
+check("TC-40", "Only one check so far: lines 'not ready' (nothing to compare), busyness has no trend, no headline",
+      ds.trends_page(only_latest, TREND_CONFIG, None)["services"] == {"ready": False}
+      and ds.trends_page(only_latest, TREND_CONFIG, None)["crowding"]["headline"] is None)
+check("TC-40", "No history yet: no trends at all", empty["trends"] is None)
 
 # =====================================================================================
 # TC-38: the server is local, read-only and strict
@@ -332,6 +421,42 @@ ds.load_map_geometry(map_config, state, say=lambda text: None)
 check("TC-39", "No saved shapes and TfL offline: 'failed' with a plain message, no crash",
       state.status == "failed" and "Restart the dashboard" in state.message)
 ds.fetch_map_geometry = real_fetch
+
+# ----- TC-40: a usual day's busyness, fetched once and saved (fake TfL) ---------------------
+typical_calls = []
+
+
+def fake_typical(config, path):
+    typical_calls.append(path)
+    if path.endswith(PKR):            # like the Overground stations on 2026-12-17: no profile
+        return {"naptan": PKR, "daysOfWeek": [], "isFound": False}
+    bands = [{"timeBand": f"{m // 60:02d}:{m % 60:02d}-xx", "percentageOfBaseLine": 0.05} for m in range(0, 1440, 15)]
+    bands[32]["percentageOfBaseLine"] = 0.31                                         # 08:00-08:15
+    return {"daysOfWeek": [{"dayOfWeek": "THU", "timeBands": list(reversed(bands))},  # any order: placed by time
+                           {"dayOfWeek": "FRI", "timeBands": bands[:10]}]}             # incomplete day: left out
+
+
+profile = ds.fetch_typical_crowding(TREND_CONFIG, get=fake_typical, pause=0)
+check("TC-40", "Usual busyness: one call per station; 96 slots a day as percentages, by time (08:00 is 31.0)",
+      len(typical_calls) == 3 and profile["stations"][HSN]["THU"][32] == 31.0 and len(profile["stations"][HSN]["THU"]) == 96)
+check("TC-40", "A station with no profile, and an incomplete day, are left out (not filled with zeros)",
+      PKR not in profile["stations"] and "FRI" not in profile["stations"][HSN])
+typical_fetches = []
+fetch_once = lambda config: typical_fetches.append(1) or copy.deepcopy(profile)     # noqa: E731
+state = ds.MapState()
+ds.load_typical_crowding(TREND_CONFIG, state, say=lambda text: None, fetch=fetch_once)
+state2 = ds.MapState()
+ds.load_typical_crowding(TREND_CONFIG, state2, say=lambda text: None, fetch=fetch_once)
+check("TC-40", "Fetched once and saved; the next start reuses the saved file (no second fetch)",
+      typical_fetches == [1] and state.status == state2.status == "ready"
+      and (Path(TREND_CONFIG["output_folder"]) / ds.TYPICAL_FILE_NAME).exists())
+fewer = {**TREND_CONFIG, "crowding_stations": [HSN]}
+ds.load_typical_crowding(fewer, ds.MapState(), say=lambda text: None, fetch=fetch_once)
+check("TC-40", "Different crowding_stations in the config: fetched again", typical_fetches == [1, 1])
+(Path(TREND_CONFIG["output_folder"]) / ds.TYPICAL_FILE_NAME).unlink()
+state = ds.MapState()
+ds.load_typical_crowding(TREND_CONFIG, state, say=lambda text: None, fetch=offline)
+check("TC-40", "No saved file and TfL offline: 'failed', no crash (the panel just has no 'usual')", state.status == "failed")
 
 server.shutdown()
 server.server_close()

@@ -14,7 +14,7 @@ is required".
 |---|---|---|---|---|---|
 | R-01 | TfL API unavailable, or slow | Medium | Low | 10 s timeout; each feed handled separately; run marked partial or failed; dashboard shows the last good run with its time | Low |
 | R-02 | TfL changes its data format | Low | Medium | Missing fields are logged and skipped, not crashed on (TC-26); fixed column order makes changes obvious | Low |
-| R-03 | Rate limiting (no key) | Low | Low | 16 calls per 15 minutes; 429 retried; a free key is in the improvement plan | Low |
+| R-03 | Rate limiting (no key) | Low | Low | 19 calls per 15 minutes (16 before D-46); 429 retried within the retry budget (1 retry a run since D-46); a free key is in the improvement plan | Low |
 | R-04 | Wrong IDs in config, so a line is silently not monitored | Medium | Medium | Script checks every ID was returned and warns (FR-14, TC-19 to TC-21) | Low |
 | R-05 | Staff rely on stale or wrong data | Medium | Medium | Dashboard shows "Last updated" prominently; data is labelled advisory; TfL remains the source of truth (see human oversight) | Low |
 | R-06 | Gaps in history (PC off or asleep) | High | Low | `runs.csv` makes gaps visible; demo-day scope; server hosting in the improvement plan | Low |

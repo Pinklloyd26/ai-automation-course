@@ -86,6 +86,9 @@ function isToday(iso) { return iso && iso.slice(0, 10) === (state.data ? state.d
 /** "at 11:35" today, otherwise "Thu 17 Dec 11:35". */
 function when(iso) { return isToday(iso) ? "at " + hhmm(iso) : dayTime(iso); }
 
+/** "10:28" today, otherwise "Thu 17 Dec 10:28" (for "since ..."). */
+function sinceWords(iso) { return isToday(iso) ? hhmm(iso) : dayTime(iso); }
+
 function hourLabel(hour) { return String(hour).padStart(2, "0") + ":00"; }
 
 function fmt(value, digits = 1) {
@@ -272,13 +275,6 @@ function periodWords(data) {
          "A check is the monitor looking at TfL, every 15 minutes.";
 }
 
-function problemWords(problems, checks) {
-  if (!checks) return "Not checked";
-  if (!problems) return "No problems";
-  if (problems === checks) return checks === 1 ? "Problems in the one check" : `Problems in every check (${checks})`;
-  return `Problems in ${problems} of ${checks} checks`;
-}
-
 // =====================================================================================
 // Pictures
 // =====================================================================================
@@ -337,84 +333,183 @@ function ticks(top) {
 
 // ---- Status over time: one strip per line or road, one block per stretch of time ----
 
-function blockStart(blocks, i) { return new Date(new Date(blocks.start).getTime() + i * blocks.minutes * 60000); }
+// ---- Timelines (D-48): each line's status as spells on a real time axis ----
+// Good service is a thin green line, so the eye goes to the problems: thick amber or red bars that name TfL's
+// status and the times. A dashed line means no checks (the monitor wasn't running). Peak hours are shaded.
 
-function blockLabel(blocks, i) {
-  const a = blockStart(blocks, i);
-  const b = blockStart(blocks, i + 1);
-  const day = a.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
-  const t = (d) => d.toTimeString().slice(0, 5);
-  return blocks.minutes >= 1440 ? day : `${day}, ${t(a)}–${t(b)}`;
+const MS_MINUTE = 60000;
+
+/** 45 -> "45 min", 485 -> "8 h 5 min", 3000 -> "2 days 2 h": how long, the way people say it. */
+function duration(minutes) {
+  const m = Math.round(minutes);
+  if (m < 60) return `${m} min`;
+  if (m < 1440) return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+  const days = Math.floor(m / 1440);
+  const hours = Math.round((m % 1440) / 60);
+  return `${plural(days, "day")}${hours ? ` ${hours} h` : ""}`;
 }
 
-function blockWords(minutes) {
-  return { 15: "15 minutes (one check)", 120: "2 hours", 480: "8 hours", 1440: "1 day" }[minutes] || `${minutes} minutes`;
+function minutesBetween(a, b) { return (new Date(b) - new Date(a)) / MS_MINUTE; }
+
+/** The marks along the time axis: every hour or two for a day, then days. */
+function timeTicks(start, end) {
+  const span = end - start;
+  const ticks = [];
+  if (span <= 36 * 3600000) {
+    const stepHours = span <= 12 * 3600000 ? 1 : 2;
+    const t = new Date(start);
+    t.setMinutes(0, 0, 0);
+    if (t < start) t.setHours(t.getHours() + 1);
+    while (t.getHours() % stepHours) t.setHours(t.getHours() + 1);
+    for (; t <= end; t.setHours(t.getHours() + stepHours)) {
+      const midnight = t.getHours() === 0;
+      ticks.push({ at: new Date(t), text: midnight ? t.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })
+                                                   : hourLabel(t.getHours()), major: midnight });
+    }
+  } else {
+    const stepDays = span <= 9 * 86400000 ? 1 : span <= 35 * 86400000 ? 7 : 14;
+    const t = new Date(start);
+    t.setHours(0, 0, 0, 0);
+    if (t < start) t.setDate(t.getDate() + 1);
+    if (stepDays === 7) while (t.getDay() !== 1) t.setDate(t.getDate() + 1);     // weeks start on Monday
+    for (; t <= end; t.setDate(t.getDate() + stepDays)) {
+      ticks.push({ at: new Date(t), text: t.toLocaleDateString("en-GB", stepDays === 1 ? { weekday: "short", day: "numeric" }
+                                                                                     : { day: "numeric", month: "short" }), major: true });
+    }
+  }
+  return ticks;
 }
 
-/** rows: [{id, name, sub, history, level, summary, detail}] -> label | strip of blocks | summary in words. */
-function statusStrips(rows, blocks) {
-  const wrap = el("div", "strips");
-  for (const row of rows) {
-    const line = el("div", "strip-row");
+/** The peak windows (weekdays only) that fall inside the timeline. */
+function peakBands(start, end, peaks) {
+  const bands = [];
+  const day = new Date(start);
+  day.setHours(0, 0, 0, 0);
+  for (; day <= end; day.setDate(day.getDate() + 1)) {
+    if (day.getDay() === 0 || day.getDay() === 6) continue;
+    for (const [name, [from, to]] of Object.entries(peaks || {})) {
+      const at = (hhmmText) => { const d = new Date(day); d.setHours(+hhmmText.slice(0, 2), +hhmmText.slice(3, 5), 0, 0); return d; };
+      const a = new Date(Math.max(at(from), start));
+      const b = new Date(Math.min(at(to), end));
+      if (b > a) bands.push({ name, from, to, a, b });
+    }
+  }
+  return bands;
+}
+
+/**
+ * rows: [{name, sub, spells, now, problem_minutes, id?}]; window: {start, end}. Rows with no problems at all are
+ * folded into one line of names at the bottom, so the timeline only spends room on what went wrong.
+ */
+function timeline(rows, window, peaks, { quietLabel = "Good service all the time" } = {}) {
+  const start = new Date(window.start);
+  const end = new Date(window.end);
+  const span = Math.max(1, end - start);
+  const pos = (iso) => Math.min(100, Math.max(0, (100 * (new Date(iso) - start)) / span));
+  const showPeakNames = span <= 36 * 3600000;
+
+  const wrap = el("div", "tl-wrap");
+  const grid = el("div", "tl");
+  wrap.appendChild(grid);
+  const troubled = rows.filter((row) => row.problem_minutes > 0 || (row.now && row.now.level !== "good"));
+  const quiet = rows.filter((row) => !troubled.includes(row));
+
+  // Axis along the top, and the peak shading and the "now" line behind every row
+  const axis = el("div", "tl-axis");
+  const bands = el("div", "tl-bands");
+  bands.setAttribute("aria-hidden", "true");
+  for (const band of peakBands(start, end, peaks)) {
+    const left = pos(band.a), width = pos(band.b) - left;
+    const shade = el("span", "tl-band");
+    shade.style.setProperty("--l", left + "%");
+    shade.style.setProperty("--w", width + "%");
+    bands.appendChild(shade);
+    if (showPeakNames && width > 6) {
+      const name = el("span", "tl-band-name", band.name);
+      name.style.setProperty("--l", left + width / 2 + "%");
+      axis.appendChild(name);
+    }
+  }
+  for (const tick of timeTicks(start, end)) {
+    const p = pos(tick.at);
+    if (p > 93) continue;                                   // leave room for "now"
+    const mark = el("span", "tl-tick" + (tick.major ? " major" : ""), tick.text);
+    mark.style.setProperty("--l", p + "%");
+    axis.appendChild(mark);
+    const line = el("span", "tl-grid" + (tick.major ? " major" : ""));
+    line.style.setProperty("--l", p + "%");
+    bands.appendChild(line);
+  }
+  const nowMark = el("span", "tl-tick now", "now");
+  nowMark.style.setProperty("--l", "100%");
+  axis.appendChild(nowMark);
+  grid.appendChild(add(el("div", "tl-head"), el("div"), axis, el("div")));
+  grid.appendChild(bands);
+
+  for (const row of troubled) {
+    const label = add(el("div", "tl-label"), el("div", "tl-name", row.name), row.sub ? el("div", "tl-sub", row.sub) : null);
+    const track = el("div", "tl-track");
+    track.setAttribute("role", "img");
+    track.setAttribute("aria-label", `${row.name}: ${row.spells.filter((s) => s.level !== "good")
+      .map((s) => `${s.status} ${hhmm(s.start)} to ${hhmm(s.end)}`).join("; ") || "good service"}`);
+    for (const spell of row.spells) {
+      const left = pos(spell.start), width = Math.max(0.4, pos(spell.end) - left);
+      const bar = el("div", "tl-spell " + spell.level);
+      bar.style.setProperty("--l", left + "%");
+      bar.style.setProperty("--w", width + "%");
+      const isNow = spell.end === window.end;
+      if (spell.level !== "good") {
+        const icon = el("span", "tl-icon", ICONS[spell.level]);
+        icon.setAttribute("aria-hidden", "true");
+        add(bar, icon, el("span", "tl-text", spell.status),
+            el("span", "tl-when", `${hhmm(spell.start)}–${isNow ? "now" : hhmm(spell.end)}`));
+      }
+      withTip(bar, `${row.name}: ${spell.status}`, [
+        ["From", dayTime(spell.start)], ["To", isNow ? "now (still going)" : dayTime(spell.end)],
+        ["For", duration(minutesBetween(spell.start, spell.end))]]);
+      track.appendChild(bar);
+    }
+    const nowBox = el("div", "tl-now");
+    const since = sinceWords(row.now.since);
+    if (row.now.level !== "good") {
+      add(nowBox, statusChip(row.now.level, `${row.now.status} now`),
+          el("div", "tl-sub", `since ${since}, ${duration(minutesBetween(row.now.since, window.end))} so far`));
+    } else {
+      add(nowBox, statusChip("good", "Good service now"),
+          el("div", "tl-sub", `since ${since}, after ${duration(row.problem_minutes)} of problems`));
+    }
+    const line = add(el("div", "tl-row"), label, track, nowBox);
     if (row.id) line.id = row.id;
-    const label = add(el("div", "strip-label"), el("div", "strip-name", row.name), row.sub ? el("div", "strip-sub", row.sub) : null);
-    const strip = svg("svg", { class: "strip", viewBox: `0 0 ${blocks.count * 10} 10`, preserveAspectRatio: "none",
-                               role: "img", "aria-label": `${row.name}: ${row.summary}` });
-    row.history.forEach((cell, i) => {
-      const rect = svg("rect", { class: "blk " + (cell ? cell[0] : "none"), x: i * 10 + 1, y: 0, width: 8, height: 10 });
-      withTip(rect, `${row.name} · ${blockLabel(blocks, i)}`, cell
-        ? [["Worst status", cell[0] === "good" ? "Good all the time" : cell[1]], ["Checks with problems", `${cell[3]} of ${cell[2]}`]]
-        : [["Status", "No check (the monitor wasn't running)"]]);
-      strip.appendChild(rect);
-    });
-    const summary = add(el("div", "strip-summary"), statusChip(row.level, row.summary), el("div", "strip-sub", row.detail));
-    add(line, label, strip, summary);
-    wrap.appendChild(line);
+    grid.appendChild(line);
   }
-
-  // Time along the bottom
-  const axis = add(el("div", "strip-row strip-axis"), el("div"));
-  const marks = el("div", "strip-ticks");
-  let lastPct = -100;
-  for (let i = 0; i <= blocks.count; i++) {
-    const d = blockStart(blocks, i);
-    let text = null;
-    if (i === 0) {
-      text = blocks.minutes >= 1440 ? d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-           : blocks.minutes >= 480 || d.getDate() !== new Date().getDate()
-             ? d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }) + " " + d.toTimeString().slice(0, 5)
-             : d.toTimeString().slice(0, 5);
-    } else if (blocks.minutes === 15) {
-      if (d.getMinutes() === 0) text = hourLabel(d.getHours());
-    } else if (blocks.minutes < 1440) {
-      if (d.getHours() === 0) text = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" });
-    } else if (i === 0 || d.getDate() === 1 || d.getDay() === 1) {
-      text = d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (!troubled.length) wrap.appendChild(el("p", "tl-quiet", "No problems at all in this period."));
+  // A label shows in full or not at all: once the bars are on screen, drop the times, then the words, from any bar
+  // too short for them (the tooltip still has everything).
+  requestAnimationFrame(() => {
+    for (const bar of grid.querySelectorAll(".tl-spell:not(.good)")) {
+      if (bar.scrollWidth > bar.clientWidth) bar.classList.add("no-time");
+      if (bar.scrollWidth > bar.clientWidth) bar.classList.add("no-words");
+      if (bar.scrollWidth > bar.clientWidth) bar.classList.add("no-icon");
     }
-    const pct = (i / blocks.count) * 100;
-    if (text && pct - lastPct >= 9 && pct <= 92) {
-      const mark = el("span", "", text);
-      mark.style.left = pct + "%";
-      marks.appendChild(mark);
-      lastPct = pct;
-    }
+  });
+  if (quiet.length) {
+    const tick = el("span", "big-tick small", "✓");
+    tick.setAttribute("aria-hidden", "true");
+    wrap.appendChild(add(el("div", "tl-quiet"), tick, el("strong", "", quietLabel + ": "),
+                         el("span", "", quiet.map((row) => row.name).join(", "))));
   }
-  const nowMark = el("span", "now-mark", "now");
-  nowMark.style.left = "100%";
-  marks.appendChild(nowMark);
-  add(axis, marks, el("div"));
-  wrap.appendChild(axis);
   return wrap;
 }
 
-function stripLegend(blocks) {
-  const legend = el("div", "legend");
-  add(legend, el("span", "", `Each block is ${blockWords(blocks.minutes)}, coloured by the worst status in it:`),
-      add(el("span"), el("span", "swatch blk-good"), "Good service"),
-      add(el("span"), el("span", "swatch blk-warning"), "Problems"),
-      add(el("span"), el("span", "swatch blk-critical"), "Severe or closed"),
-      add(el("span"), el("span", "swatch blk-none"), "No check"));
-  return legend;
+function timelineKey() {
+  const key = el("div", "legend tl-key");
+  const sample = (cls) => { const s = el("span", "tl-key-mark " + cls); s.setAttribute("aria-hidden", "true"); return s; };
+  add(key, add(el("span"), sample("good"), "Good service"),
+      add(el("span"), sample("warning"), "Problems"),
+      add(el("span"), sample("critical"), "Severe or closed"),
+      add(el("span"), sample("gap"), "No checks (the monitor wasn't running)"),
+      add(el("span"), sample("peak"), "Peak hours"));
+  return key;
 }
 
 // =====================================================================================
@@ -814,11 +909,14 @@ function drawNow(main, data) {
   const mapCard = el("section", "card map-card commute-map");
   const disruptions = el("section", "commute-section disruptions");
   disruptions.id = "now-lines";
+  const trends = el("section", "commute-section trends");
+  trends.id = "now-trends";
   const departures = el("section", "commute-section departures");
   const roads = el("section", "commute-section roads-works");
   roads.id = "now-roads";
-  add(layout, mapCard, disruptions, departures, roads);
+  add(layout, mapCard, disruptions, trends, departures, roads);
   main.appendChild(layout);
+  drawTrends(trends, data);
 
   // ---- Line disruptions: fine lines between rows, a coloured bar for each line ----
   add(disruptions, el("h2", "section-title", "Line disruptions"),
@@ -915,6 +1013,179 @@ function drawNow(main, data) {
     roads.appendChild(el("p", "muted", "No works within the radius."));
   }
   roads.appendChild(button("All road works on a map →", "link", () => { location.hash = "#roads"; }));
+}
+
+// ---- Getting busier or quieter? Running better or worse? (D-46) ----
+// The server works out every comparison (dashboard_server.py, trends_page); this only shows them.
+// Busier and worse are amber, quieter and better green, always with an arrow and words too.
+
+const TREND_LOOK = {
+  busier: { cls: "up", arrow: "↑", words: "Getting busier" },
+  quieter: { cls: "down", arrow: "↓", words: "Getting quieter" },
+  steady: { cls: "flat", arrow: "→", words: "Steady" },
+  worse: { cls: "up", arrow: "↓", words: "Worse" },
+  better: { cls: "down", arrow: "↑", words: "Better" },
+  same: { cls: "flat", arrow: "→", words: "Same" },
+};
+
+function trendPill(kind, words) {
+  const look = TREND_LOOK[kind];
+  const pill = el("span", "trend-pill " + look.cls);
+  const arrow = el("span", "trend-arrow", look.arrow);
+  arrow.setAttribute("aria-hidden", "true");
+  return add(pill, arrow, el("span", "", words || look.words));
+}
+
+function dayName(iso) {
+  return new Date(iso).toLocaleDateString("en-GB", { weekday: "long" });
+}
+
+/** "2026-12-17T20:06:00" -> "8pm", "07:40" -> "7:40am": how people say a time. */
+function clockWords(iso) {
+  const [h, m] = [Number(iso.slice(11, 13)), Number(iso.slice(14, 16))];
+  const near = Math.round(m / 15) * 15;                        // to the nearest quarter hour, as TfL's pattern is
+  const hour = (h + (near === 60 ? 1 : 0)) % 24;
+  const minutes = near % 60;
+  return `${hour % 12 || 12}${minutes ? ":" + String(minutes).padStart(2, "0") : ""}${hour < 12 ? "am" : "pm"}`;
+}
+
+function percentOf(share) { return `${Math.round(share * 100)}%`; }
+
+const BUSY_WORDS = { quiet: "Quiet", busy: "Busy", "very busy": "Very busy" };
+const BUSY_PEOPLE = { quiet: 1, busy: 2, "very busy": 3 };
+
+/** Three small people, 1 to 3 filled, and the word: the way travel apps show crowding. */
+function busyBadge(level) {
+  const badge = el("div", "busy-badge");
+  const people = svg("svg", { class: "busy-people", viewBox: "0 0 42 16", "aria-hidden": "true" });
+  for (let i = 0; i < 3; i++) {
+    const on = level && i < BUSY_PEOPLE[level];
+    const g = add(svg("g", { class: on ? "on" : "off", transform: `translate(${i * 14} 0)` }),
+                  svg("circle", { cx: 6, cy: 3.6, r: 2.8 }), svg("path", { d: "M1 15.5c0-3.8 2.2-6.2 5-6.2s5 2.4 5 6.2z" }));
+    people.appendChild(g);
+  }
+  return add(badge, people, el("span", "busy-level", level ? BUSY_WORDS[level] : "No usual pattern"));
+}
+
+/** One sentence that answers the panel's question before any picture. */
+function busySummary(stations, services) {
+  const parts = [];
+  const name = (s) => s.name.replace(" (Underground)", "");
+  const list = (items) => items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : items[0];
+  for (const level of ["very busy", "busy", "quiet"]) {
+    const here = stations.filter((s) => s.level === level).map(name);
+    if (here.length) parts.push(`${list(here)} ${here.length > 1 ? "are" : "is"} ${level}`);
+  }
+  let text = parts.length ? parts.join("; ") + "." : "";
+  const busier = stations.filter((s) => s.vs_usual === "busier").map(name);
+  if (busier.length) text += ` ${list(busier)} ${busier.length > 1 ? "are" : "is"} busier than normal for now.`;
+  if (services && services.ready) {
+    text += ` Since ${hhmm(services.since)}, ${plural(services.worse, "service")} got worse and ${services.better} got better.`;
+  }
+  return text.trim() || "Leave the monitor running: this fills in after a couple of checks.";
+}
+
+function drawTrends(box, data) {
+  const trends = data.trends;
+  if (!trends) return;
+  const crowd = trends.crowding;
+  const head = add(el("div", "section-head"), el("h2", "section-title", "Getting busier or quieter?"));
+  if (crowd.headline) head.appendChild(trendPill(crowd.headline));
+  box.appendChild(head);
+  const withData = crowd.stations.filter((s) => s.now !== null);
+  box.appendChild(el("p", "trend-summary", busySummary(withData, trends.services)));      // words first
+  const grid = el("div", "trends-grid");
+  box.appendChild(grid);
+
+  // ---- Stations: how busy (people icons, a word and a bar from empty to a usual rush hour), then normal or not ----
+  // Each tell stands on its own: the number of filled people, the word, the colour and the bar all say the same.
+  const stations = el("div", "trend-part");
+  add(stations, add(el("h3"), lineMark({ mode: "rail", id: "" }), "How busy are the stations?"));
+  if (!crowd.stations.length) {
+    stations.appendChild(el("p", "muted", "No stations are set up for busyness (crowding_stations in config.json)."));
+  } else if (!withData.length) {
+    stations.appendChild(el("p", "muted", "No busyness readings yet. They arrive with the next check."));
+  }
+  if (withData.some((s) => s.level)) {
+    const tick = el("span", "busy-key-tick");
+    tick.setAttribute("aria-hidden", "true");
+    stations.appendChild(add(el("div", "busy-scale"), el("span", "", "Empty"),
+      add(el("span", "busy-key"), tick, "normal for now"), el("span", "", "Usual rush hour")));
+  }
+  for (const s of withData) {
+    const row = el("div", "busy-row " + (s.level ? s.level.replace(" ", "-") : "unknown"));
+    const bar = el("div", "busy-bar");
+    if (s.share !== null) {
+      const top = Math.max(1, s.share, s.usual_share || 0);           // the bar ends at a usual rush hour (or beyond, if busier)
+      const fill = el("span", "busy-fill");
+      fill.style.setProperty("--w", `${(100 * s.share) / top}%`);      // CSSOM is allowed by the CSP
+      bar.appendChild(fill);
+      if (s.usual_share !== null) {
+        const mark = el("span", "busy-usual");
+        mark.style.setProperty("--u", `${(100 * s.usual_share) / top}%`);
+        bar.appendChild(mark);
+      }
+    }
+    const notes = el("div", "busy-words");
+    if (s.vs_usual) {
+      const when = `${dayName(s.at)} ${clockWords(s.at)}`;
+      const look = { busier: ["busier", `Busier than normal for ${when}`], quieter: ["quieter", `Quieter than normal for ${when}`],
+                     steady: ["steady", `Normal for ${when}`] }[s.vs_usual];
+      notes.appendChild(trendPill(look[0], look[1]));
+    }
+    if (s.trend) notes.appendChild(trendPill(s.trend, { busier: "Filling up", quieter: "Emptying", steady: "No change" }[s.trend]
+                                                    + ` since ${hhmm(s.previous_at)}`));
+    add(row, el("div", "busy-name", s.name.replace(" (Underground)", "")), busyBadge(s.level), bar, notes);
+    withTip(row, s.name, () => [
+      ["Now", s.share !== null ? `${percentOf(s.share)} of a usual rush hour` : "–"],
+      ["Normal for now", s.usual_share !== null ? `${percentOf(s.usual_share)} of a usual rush hour` : "not available"],
+      ["Last check", s.previous !== null ? `${hhmm(s.previous_at)}` : "none in the last 45 min"],
+      ["TfL's figures (now / normal / rush hour)", `${fmt(s.now, 1)} / ${fmt(s.usual, 1)} / ${fmt(s.peak, 1)}`],
+    ]);
+    stations.appendChild(row);
+  }
+  const missing = crowd.stations.filter((s) => s.now === null).map((s) => s.name);
+  if (withData.length && missing.length) stations.appendChild(el("p", "muted small", `No reading for ${missing.join(", ")}.`));
+  if (withData.length) {
+    const notes = ["Compared with each station's own usual rush hour, from TfL's live data (Underground stations only)."];
+    if (!withData.some((s) => s.trend)) notes.push("Filling up or emptying shows from the next check.");
+    if (!crowd.has_typical) notes.push("Busy levels appear once the dashboard has fetched the usual pattern from TfL.");
+    stations.appendChild(el("p", "muted small", notes.join(" ")));
+  }
+  grid.appendChild(stations);
+
+  // ---- Lines and routes: status now against an hour or so ago, and the typical wait ----
+  const services = trends.services;
+  const part = el("div", "trend-part");
+  add(part, add(el("h3"), lineMark({ mode: "bus" }), "Running better or worse?"));
+  grid.appendChild(part);
+  if (!services.ready) {
+    part.appendChild(el("p", "muted", "Needs about an hour of checks to compare. Leave the monitor running and this fills in."));
+    return;
+  }
+  part.appendChild(el("p", "muted small",
+    `Each line's TfL status now against ${hhmm(services.since)}, and its typical wait in the last hour against the hour before.`));
+  const changed = services.lines.filter((l) => l.verdict !== "same");
+  const same = services.lines.filter((l) => l.verdict === "same");
+  const list = el("div", "trend-list");
+  for (const line of changed) {
+    const what = [];
+    if (line.then_status && line.then_status !== line.status) what.push(`${line.then_status} → ${line.status}`);
+    if (line.wait_change !== null && Math.abs(line.wait_change) >= 2) {
+      what.push(`typical wait ${minutesText(line.wait_then)} → ${minutesText(line.wait_now)}`);
+    }
+    const row = add(el("div", "trend-row"), add(el("div", "dis-name"), lineMark(line), el("span", "", lineName(line))),
+                    el("div", "trend-what", what.join(" · ") || line.status), trendPill(line.verdict));
+    row.style.setProperty("--line", lineColour(line));
+    list.appendChild(row);
+  }
+  if (!changed.length) {
+    list.appendChild(add(el("div", "trend-row calm"), el("span", "serif", `Everything is running as it was at ${hhmm(services.since)}.`)));
+  }
+  part.appendChild(list);
+  if (same.length && changed.length) {
+    part.appendChild(el("p", "muted small", `The same as at ${hhmm(services.since)}: ${same.map(lineName).join(", ")}.`));
+  }
 }
 
 /** One stop as a departure board: its name, then the next few departures with amber countdowns. */
@@ -1393,14 +1664,9 @@ function drawMap(main, data) {
 // Page 3: Lines. "Which lines let me down, and when?"
 // =====================================================================================
 
-function lineSummary(line) {
-  return {
-    level: !line.problems ? "good" : line.severe ? "critical" : "warning",
-    summary: problemWords(line.problems, line.checks),
-    detail: line.problems
-      ? `Usually ${line.usual_problem}${line.severe ? ` · severe ${plural(line.severe, "time")}` : ""} · last ${when(line.last_problem)}`
-      : "Good Service every time",
-  };
+/** A line's level for the period: severe at any point beats other problems. */
+function periodLevel(line) {
+  return !line.problems ? "good" : line.severe ? "critical" : "warning";
 }
 
 function drawLines(main, data) {
@@ -1417,19 +1683,21 @@ function drawLines(main, data) {
   if (troubled.length) {
     const list = el("ul", "plain-list");
     for (const line of troubled.slice(0, 6)) {
-      const share = line.problems === line.checks ? "in every check" : `in ${line.problems} of ${line.checks} checks`;
-      list.appendChild(add(el("li"), statusChip(lineSummary(line).level, lineName(line)),
-        ` had problems ${share}, usually “${line.usual_problem}”.`));
+      const stillNow = line.now && line.now.level !== "good";
+      list.appendChild(add(el("li"), statusChip(periodLevel(line), lineName(line)),
+        ` had problems for ${duration(line.problem_minutes)}, usually “${line.usual_problem}”`
+        + (stillNow ? `, and still has: ${line.now.status} since ${sinceWords(line.now.since)}.`
+                    : `. Good service again since ${sinceWords(line.now.since)}.`)));
     }
     headline.appendChild(list);
   }
   main.appendChild(headline);
 
-  const strips = card("lines-strips", "Line by line, over time", "Worst first. Point at a block to see what happened then.",
+  const strips = card("lines-strips", "Line by line, over time", "Worst first. Each bar is one spell of a status, with its times; point at one for more.",
     (body) => {
-      body.appendChild(statusStrips(lines.map((line) => ({
-        name: lineName(line), sub: modeName(line), history: line.history, ...lineSummary(line) })), page.blocks));
-      body.appendChild(stripLegend(page.blocks));
+      body.appendChild(timeline(lines.map((line) => ({ ...line, name: lineName(line), sub: modeName(line) })),
+                                page.window, data.peaks));
+      body.appendChild(timelineKey());
     },
     { columns: [{ label: "Line" }, { label: "Type" }, { label: "Checks", num: true }, { label: "With problems", num: true },
                 { label: "Usually" }, { label: "Severe", num: true }, { label: "Last problem" }],
@@ -1596,15 +1864,11 @@ function drawRoads(main, data) {
   listCard.appendChild(list);
   map.drawFull();
 
-  const roads = card("roads-strips", "Main roads over time", "TfL's rating for each whole road. Point at a block to see it.",
+  const roads = card("roads-strips", "Main roads over time", "TfL's rating for each whole road, as spells with their times.",
     (body) => {
-      body.appendChild(statusStrips(page.roads.map((road) => ({
-        name: road.name, sub: "", history: road.history,
-        level: road.problems ? road.latest_level : "good",
-        summary: road.problems ? (road.problems === road.checks ? `${road.latest_description || road.latest_status} every check` : problemWords(road.problems, road.checks)) : "No problems",
-        detail: `Now: ${road.latest_description || road.latest_status}`,
-      })), page.blocks));
-      body.appendChild(stripLegend(page.blocks));
+      body.appendChild(timeline(page.roads.map((road) => ({ ...road, sub: "" })), page.window, data.peaks,
+                                { quietLabel: "No problems all the time" }));
+      body.appendChild(timelineKey());
       body.appendChild(el("p", "note-box", "“Serious” from TfL is about the whole road, which can be miles long. The works list above is what's actually near HQ."));
     },
     { columns: [{ label: "Road" }, { label: "Checks", num: true }, { label: "Not good", num: true }, { label: "Now" }],

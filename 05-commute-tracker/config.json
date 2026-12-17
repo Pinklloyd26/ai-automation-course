@@ -22,6 +22,7 @@
     {"id": "490004925C", "name": "Central Middlesex Hospital (C), towards Acton"},
     {"id": "490004925A", "name": "Central Middlesex Hospital (A), towards Harlesden"}
   ],
+  "crowding_stations": ["940GZZLUHSN", "940GZZLUNAN", "940GZZLUPKR"],
   "road_radius_km": 5,
   "arrivals_window_minutes": 30,
   "arrivals_per_direction": 3,

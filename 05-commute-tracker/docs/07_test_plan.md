@@ -37,7 +37,7 @@ Requirement IDs are from [02_scope_and_requirements.md](02_scope_and_requirement
 
 | ID | Test | How | Expected (predicted before running) | Covers |
 |---|---|---|---|---|
-| TC-01 | Normal run | Live, real config | Exit 0. Report written; 5 history files created with headers; log shows start → feeds → counts → files → finished. 16 calls | FR-01–06, FR-10, NFR-04 |
+| TC-01 | Normal run | Live, real config | Exit 0. Report written; 6 history files created with headers; log shows start → feeds → counts → files → finished. 19 calls (16 before D-46) | FR-01–06, FR-10, NFR-04 |
 | TC-02 | Second run adds to history | Run twice | Each history file gains the second run's rows; header appears once; `runs.csv` has 2 rows | FR-09 |
 | TC-03 | Disrupted rule | Test data: Central "Minor Delays" | Central `disrupted=true`, `severe=false`; listed under DISRUPTION | FR-07 |
 | TC-04 | Severe rule | Test data: Central "Severe Delays" | `severe=true`; report flags it as severe | FR-07 |
@@ -90,9 +90,10 @@ Expected results written before running, like the rest.
 | TC-34 | Slow, then fine | Fake TfL times out once, then answers | Retried (D-24); WARNING logged; run ok | NFR-02 |
 | TC-35 | Empty history file | Replace a history file with a 0-byte file | Started afresh with its header; run ok | NFR-07 |
 | TC-36 | Invalid repeat interval | `--every -1` | Refused with a plain message; exit 1; no TfL calls | NFR-01 |
-| TC-37 | TfL busy for a long time (added after B8) | Fake TfL returns 429 to every call, then to the first 6 | Never more than 20 calls a run (16 planned + 4 retries); log says once when retries are used up | NFR-06 |
+| TC-37 | TfL busy for a long time (added after B8) | Fake TfL returns 429 to every call, then to the first 6 | Never more than 20 calls a run (19 planned + 1 retry since D-46; 16 + 4 before); log says once when retries are used up | NFR-06 |
 | TC-38 | Dashboard server safety (added for D-38) | Start the server; send requests with another Host, for other files, and with POST/PUT/DELETE; read the page's files | 127.0.0.1 only; strict Content Security Policy; 403 for another Host; 404 for `config.json`, `.env`, the code and `../`; 405 for anything but GET; no inline script or style; no `innerHTML`; nothing from the internet except OpenStreetMap's map pictures (D-40) | NFR-09, R-11 |
 | TC-39 | Map shapes (added for D-39) | Fake TfL; then no saved file, a recent file, an old file with TfL offline, no file with TfL offline | Watched lines fetched both ways, others once; shapes saved and reused under 30 days; old shapes still used if TfL is offline; plain "failed" message if there are none; never a crash | FR-13, R-03 |
+| TC-40 | Busier or quieter, better or worse (added for D-46) | Fake TfL busyness replies (one with no data); known history of five checks with status, wait and busyness changes; a fake typical-day profile; TfL offline | Busyness saved as a percentage per station, a no-data station kept as blank (never 0); report and log list it. Dashboard: trend against the check before (only within 45 min), comparison with the usual level, headline; lines better/worse by status, then by typical wait (2+ min); "not ready" with one check; usual profile fetched once, reused, refetched when the stations change, no crash offline | FR-13, NFR-06 |
 
 ## AI test-design review (Part 6, DG_07)
 

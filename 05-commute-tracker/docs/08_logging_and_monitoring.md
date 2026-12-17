@@ -41,18 +41,19 @@ or, for problems that can't be caused safely live (404, 429, no network, a locke
 | | INFO | `Road status: A40 Serious, North Circular (A406) Serious` |
 | | INFO | `Road works: 82 across London, 7 within 5 km, 0 closing a road` |
 | | INFO | `Arrivals fetched from 10 of 10 stations and stops`, then `Arrivals: 73 kept of 142 due` |
+| | INFO | `Station busyness: Harlesden (Underground) 12.5%, North Acton 13.7%, Park Royal 14.5%` (D-46) |
 | | INFO | `Bus routes: none listed in the config (bus_routes), so skipped` |
 | Something skipped | WARNING | `TfL didn't return rail line "notaline". Check the ID` |
 | | WARNING | `Park Royal skipped: TfL doesn't recognise /StopPoint/{id}/Arrivals (404). Check the ID` |
 | | WARNING | `TfL busy (429) on /Line/…/Status; retrying in 2 s` and `TfL was slow (/StopPoint/…); trying again` |
-| **Output files created** | INFO | `History updated: 5 files, 98 rows added, 0 old rows removed` |
+| **Output files created** | INFO | `History updated: 6 files, 98 rows added, 0 old rows removed` |
 | | INFO | `Report written to output/commute_report.txt` |
 | **Errors encountered** | ERROR | `Rail lines failed: Couldn't reach TfL. Check the internet connection` |
 | | ERROR | `Nothing could be fetched from TfL this run` |
 | | ERROR | `line_status.csv is open in another program (Excel?). Close it and run again` |
 | | ERROR | `Stopped: config file not found: …` (each config problem on its own line) |
-| Each run finishes | INFO | `Run completed: ok, 16 calls, 0 failed, 0 warnings, 5.3 s` |
-| | WARNING | `Run completed: partial, 16 calls, 0 failed, 1 warnings, 5.1 s` |
+| Each run finishes | INFO | `Run completed: ok, 19 calls, 0 failed, 0 warnings, 5.3 s` (16 calls before D-46) |
+| | WARNING | `Run completed: partial, 19 calls, 0 failed, 1 warnings, 5.1 s` |
 | | ERROR | `Run completed: failed, …` |
 | **Script completed** | INFO | `Script completed (exit code 0)`, or with `--every`: `Script completed: stopped by you (Ctrl+C) after 12 runs` |
 
