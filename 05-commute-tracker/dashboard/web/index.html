@@ -11,24 +11,27 @@
 <div class="shell">
   <!-- The sidebar (D-44). The icons are drawn here as simple lines, so nothing is loaded from outside. -->
   <aside class="sidebar">
-    <div class="logo">BIGHAM'S</div>
+    <div class="logo"><span class="logo-full">BIGHAM'S</span><span class="logo-short" aria-hidden="true">B</span></div>
     <nav class="nav" aria-label="Pages">
-      <a href="#now" data-page="now">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/></svg>Commute</a>
-      <a href="#map" data-page="map">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>Live map</a>
-      <a href="#lines" data-page="lines">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2.5 12h19"/></svg>Lines</a>
-      <a href="#waits" data-page="waits">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="14.5" rx="3"/><path d="M5 11h14M8.5 21v-3M15.5 21v-3"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/></svg>Buses &amp; waits</a>
-      <a href="#roads" data-page="roads">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17V11l2.2-5h9.6L19 11v6M5 11h14M4 17h16M6.5 20v-3M17.5 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>Roads</a>
-      <a href="#health" data-page="health">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M10 20v-9M15 20v-6M20 20V5"/></svg>Data health</a>
+      <a href="#now" data-page="now" title="Commute">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/></svg><span class="nav-label">Commute</span></a>
+      <a href="#map" data-page="map" title="Live map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span class="nav-label">Live map</span></a>
+      <a href="#lines" data-page="lines" title="Lines">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2.5 12h19"/></svg><span class="nav-label">Lines</span></a>
+      <a href="#waits" data-page="waits" title="Buses and waits">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="14.5" rx="3"/><path d="M5 11h14M8.5 21v-3M15.5 21v-3"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/></svg><span class="nav-label">Buses &amp; waits</span></a>
+      <a href="#roads" data-page="roads" title="Roads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17V11l2.2-5h9.6L19 11v6M5 11h14M4 17h16M6.5 20v-3M17.5 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg><span class="nav-label">Roads</span></a>
+      <a href="#health" data-page="health" title="Data health">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M10 20v-9M15 20v-6M20 20V5"/></svg><span class="nav-label">Data health</span></a>
     </nav>
     <div class="nav-rule"></div>
     <button id="theme" class="nav-button" type="button" title="Switch between dark and light">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></svg><span id="theme-label">Light mode</span></button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></svg><span id="theme-label" class="nav-label">Light mode</span></button>
+    <!-- Folds the sidebar down to its icons; the choice is remembered in this browser (D-45) -->
+    <button id="collapse" class="nav-button collapse" type="button" title="Make the sidebar narrower" aria-expanded="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg><span class="nav-label">Collapse</span></button>
   </aside>
 
   <div class="content">

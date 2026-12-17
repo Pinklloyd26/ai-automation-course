@@ -75,7 +75,7 @@ Logging records what happened. Monitoring spots when something's wrong (DG_08).
 | Run status | `runs.csv` → dashboard "Data health" page | Any `failed`; a lot of `partial` | Owner, at a glance |
 | Missed runs | `runs.csv` → runs per hour | Fewer than 4 runs in an hour (expected every 15 minutes) | Dashboard shows the gap |
 | Recurring warnings | `automation.log` | The same warning many times (e.g. a stop that no longer exists) | Owner's daily check; AI log summary |
-| Data freshness | Dashboard header, every page (was the "Now" page; D-44) | Latest run more than 30 minutes old | Shown on the page: the LIVE marker turns red and says STALE, next to the last check's time |
+| Data freshness | Dashboard header, every page (was the "Now" page; D-44) | Next run more than 5 minutes overdue (amber, LATE; D-45); latest run more than 30 minutes old (red, STALE) | Shown on the page: the LIVE marker changes colour and word, next to the last check's time |
 | Exit code | Windows Task Scheduler "Last Run Result" | `0x1` (failed) or `0x2` (partial) | Owner |
 
 **Demo day:** the owner checks the dashboard's Data health page and the log tail morning, midday and

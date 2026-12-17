@@ -52,7 +52,7 @@ Leave about a minute between runs you start by hand: TfL limits back-to-back cal
 
 **The dashboard** runs in its own window while the monitor runs in another. It has six pages: Your commute,
 Live map, Lines, Buses and waits, Roads and Data health, and it picks up new runs by itself every minute. It
-opens in dark green; the Theme button in the sidebar switches to light. The first time,
+opens in dark green; the Theme button in the sidebar switches to light, and Collapse folds the sidebar to icons. The first time,
 it spends about a minute fetching the shapes of the lines for the map from TfL, then reuses them for 30 days.
 Options: `--port 8800`, `--no-browser`, `--refresh-map` (fetch the map shapes again), `--config`. Details:
 [dashboard specification](docs/15_dashboard_specification.md).

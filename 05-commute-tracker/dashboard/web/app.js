@@ -1,4 +1,4 @@
-/* Commute dashboard: draws the six pages from /api/dashboard (D-38, D-40, D-41; the look is D-44).
+/* Commute dashboard: draws the six pages from /api/dashboard (D-38, D-40, D-41; the look is D-44 and D-45).
 
    Every page answers one plain question, in words first and pictures second.
 
@@ -9,6 +9,7 @@
 
 const REFRESH_SECONDS = 60;
 const STALE_MINUTES = 30;            // older than this and the monitor has probably stopped
+const LATE_GRACE_MINUTES = 5;        // a check this long past its turn shows amber: LATE (D-45)
 const EXPECTED_RUNS_PER_HOUR = 4;    // every 15 minutes
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TILE_URL = "https://tile.openstreetmap.org/";   // OpenStreetMap's own tile server (policy: D-40)
@@ -801,6 +802,7 @@ function kpi(iconName, iconClass, value, unit, label, onClick, hint) {
 }
 
 const commuteView = {};          // where the Commute map is looking; kept between refreshes
+const COMMUTE_RADIUS_KM = 1.4;   // the Commute map starts this far round HQ: the nearest stations, clearly apart (D-45)
 
 function drawNow(main, data) {
   const now = data.now;
@@ -818,14 +820,15 @@ function drawNow(main, data) {
   add(layout, mapCard, disruptions, departures, roads);
   main.appendChild(layout);
 
-  // ---- Line disruptions ----
+  // ---- Line disruptions: fine lines between rows, a coloured bar for each line ----
   add(disruptions, el("h2", "section-title", "Line disruptions"),
       el("p", "muted", `Current issues affecting travel to ${data.hq.name}.`));
   const list = el("div", "dis-list");
+  const disruptionRows = [];
   for (const line of now.lines.filter((l) => l.disrupted)) {
     const row = el("div", "dis-row");
     row.id = `now-line-${line.id}`;
-    row.style.setProperty("--line", lineColour(line));          // the coloured edge (CSSOM is allowed by the CSP)
+    row.style.setProperty("--line", lineColour(line));          // the coloured bar (CSSOM is allowed by the CSP)
     const reason = el("p", "dis-reason", line.reason || line.status);
     if (line.reason) reason.title = line.reason;
     const link = line.mode === "national-rail" ? el("span", "muted small", "No map shape")
@@ -833,6 +836,7 @@ function drawNow(main, data) {
     add(row, add(el("div", "dis-name"), lineMark(line), el("span", "", lineName(line))), statusBadge(line), reason, link);
     if (line.planned) reason.appendChild(el("span", "dis-planned", ` Planned: ${line.planned}`));
     list.appendChild(row);
+    disruptionRows.push([row, line.id]);
   }
   const fine = now.lines.filter((l) => !l.disrupted);
   if (fine.length) {
@@ -848,43 +852,38 @@ function drawNow(main, data) {
   // screen), leaving no gap under it. On a narrow screen they stack, so the map keeps 500 px.
   const sideBySide = !window.matchMedia("(max-width: 1200px)").matches;
   const listHeight = Math.round(disruptions.getBoundingClientRect().height);
-  drawCommuteMap(mapCard, data, sideBySide ? Math.min(900, Math.max(500, listHeight)) : 500);
+  const map = drawCommuteMap(mapCard, data, sideBySide ? Math.min(900, Math.max(500, listHeight)) : 500);
 
-  // ---- Next departures: one column per station and stop ----
+  // Point at a disruption: its line stands out on the map
+  for (const [row, id] of disruptionRows) {
+    row.addEventListener("mouseenter", () => map.focusLine(id));
+    row.addEventListener("mouseleave", () => map.focusLine(null));
+  }
+
+  // ---- Next departures: trains and buses apart, each stop a little departure board ----
   add(departures, add(el("div", "section-head"), el("h2", "section-title", "Next departures"),
                       el("p", "muted", "Counting down from the latest check.")));
-  const columns = el("div", "dep-columns");
+  const shownBefore = new Map();      // what each countdown said last time, so a change can flip in
+  const sections = [
+    ["Trains", now.stops.filter((s) => s.type !== "bus stop"), { mode: "rail", id: "" }],
+    ["Buses", now.stops.filter((s) => s.type === "bus stop"), { mode: "bus", id: "" }],
+  ].filter(([, stops]) => stops.length);
+  const grids = [];
+  for (const [title, stops, mark] of sections) {
+    const grid = el("div", "boards-grid");
+    grids.push([grid, stops]);
+    departures.appendChild(add(el("div", "dep-section"), add(el("h3"), lineMark(mark), title), grid));
+  }
   const paint = () => {
-    columns.replaceChildren();
-    for (const stop of now.stops) {
-      const isBus = stop.type === "bus stop";
-      const names = [...new Set(stop.departures.map((d) => d.line))];
-      const head = add(el("div", "dep-head"), lineMark(isBus ? { mode: "bus" } : lineFromName(names[0], false)),
-        add(el("div"), el("div", "dep-stop", stop.stop),
-            el("div", "muted small", isBus ? (names.length ? `Bus stop · ${names.join(", ")}` : "Bus stop") : names.join(" · ") || "Station")));
-      const column = add(el("div", "dep-col"), head);
-      // A station with one line already names it in the heading, so its rows leave it out and the
-      // destination gets the room. Bus stops and shared stations keep it: it's how you tell them apart.
-      const oneLine = !isBus && names.length === 1;
-      const due = dueDepartures(stop, 4);
-      if (!due.length) column.appendChild(el("div", "muted small", "Nothing due from the latest check."));
-      for (const { dep, minutes } of due) {
-        const row = add(el("div", "dep dep-dot" + (oneLine ? " one-line" : isBus ? " bus" : "")),
-                        colourDot(lineColour(lineFromName(dep.line, isBus))));
-        if (!oneLine) row.appendChild(el("span", "line", dep.line));
-        // TfL sometimes leaves the destination out; say so rather than show a gap
-        const dest = dep.destination || "Destination not given";
-        column.appendChild(add(row, el("span", "dest" + (dep.destination ? "" : " muted"), dest),
-          el("span", "min" + (minutes <= 1 ? " due" : ""), dueText(minutes))));
-      }
-      columns.appendChild(column);
+    for (const [grid, stops] of grids) {
+      grid.replaceChildren();
+      for (const stop of stops) grid.appendChild(departureBoard(stop, shownBefore, map));
     }
   };
   paint();
   every(15, paint);
-  departures.appendChild(columns);
 
-  // ---- Roads and works ----
+  // ---- Roads and works: the main roads, then the nearest works as a table ----
   add(roads, el("h2", "section-title", "Roads & works"),
       el("p", "muted", `Main roads, and works within ${data.hq.radius_km} km of HQ, nearest first.`));
   const pills = el("div", "road-pills");
@@ -895,31 +894,80 @@ function drawNow(main, data) {
   roads.appendChild(pills);
   roads.appendChild(el("p", "note-box", "TfL rates each main road as a whole, so this can be about works miles away."));
   roads.appendChild(el("h3", "spaced", "Nearest works"));
-  const works = el("div", "works-rows");
-  for (const w of now.works.slice(0, 5)) {
-    const impact = add(el("span", "impact"), el("span", "impact-dot " + impactLevel(w.severity)), w.severity);
-    works.appendChild(add(el("div", "works-row"), el("span", "km num", `${fmt(w.distance_km, 1)} km`),
-      el("span", "works-name", `${w.road || "Road works"} – ${niceLocation(w.location)}`),
-      w.closes_road ? statusChip("critical", "Closes the road") : impact));
+  if (now.works.length) {
+    const table = el("table", "works-table");
+    const head = el("tr");
+    for (const [text, cls] of [["Road", ""], ["Distance", "num"], ["Severity", ""]]) head.appendChild(el("th", cls, text));
+    const body = el("tbody");
+    now.works.slice(0, 6).forEach((w, index) => {
+      const severity = w.closes_road ? statusChip("critical", "Closes the road")
+        : add(el("span", "impact"), el("span", "impact-dot " + impactLevel(w.severity)), w.severity || "Not given");
+      const row = add(el("tr"),
+        add(el("td", "road-cell"), el("strong", "", w.road || "Road works"), el("span", "", niceLocation(w.location))),
+        el("td", "num", `${fmt(w.distance_km, 1)} km`), add(el("td"), severity));
+      row.title = `${w.sub_category || w.category || "Works"} · ${w.distance_km !== null ? fmt(w.distance_km, 1) + " km " + w.direction + " of HQ" : ""}`;
+      row.addEventListener("mouseenter", () => { row.classList.add("picked"); map.pickWorks(index); });
+      row.addEventListener("mouseleave", () => { row.classList.remove("picked"); map.pickWorks(null); });
+      body.appendChild(row);
+    });
+    roads.appendChild(add(table, add(el("thead"), head), body));
+  } else {
+    roads.appendChild(el("p", "muted", "No works within the radius."));
   }
-  if (!now.works.length) works.appendChild(el("p", "muted", "No works within the radius."));
-  roads.appendChild(works);
   roads.appendChild(button("All road works on a map →", "link", () => { location.hash = "#roads"; }));
 }
 
-/** The Commute page's map: your lines in their own colours, your stations, road works and HQ. */
+/** One stop as a departure board: its name, then the next few departures with amber countdowns. */
+function departureBoard(stop, shownBefore, map) {
+  const isBus = stop.type === "bus stop";
+  const names = [...new Set(stop.departures.map((d) => d.line))];
+  const board = el("div", "dep-board");
+  board.appendChild(add(el("div", "dep-head"), lineMark(isBus ? { mode: "bus" } : lineFromName(names[0], false)),
+    add(el("div"), el("div", "dep-stop", stop.stop),
+        el("div", "dep-sub", isBus ? (names.length ? `Bus stop · ${names.join(", ")}` : "Bus stop") : names.join(" · ") || "Station"))));
+  // A station with one line already names it in the heading, so its rows leave it out and the
+  // destination gets the room. Bus stops and shared stations keep it: it's how you tell them apart.
+  const oneLine = !isBus && names.length === 1;
+  const due = dueDepartures(stop, 4);
+  if (!due.length) board.appendChild(el("div", "empty-board", "Nothing due from the latest check."));
+  for (const { dep, minutes } of due) {
+    const row = add(el("div", "dep dep-dot" + (oneLine ? " one-line" : isBus ? " bus" : "")),
+                    colourDot(lineColour(lineFromName(dep.line, isBus))));
+    if (!oneLine) row.appendChild(el("span", "line", dep.line));
+    // TfL sometimes leaves the destination out; say so rather than show a gap
+    row.appendChild(el("span", "dest" + (dep.destination ? "" : " muted"), dep.destination || "Destination not given"));
+    const isDue = minutes <= 1;
+    const time = el("span", "min" + (isDue ? " due" : ""), isDue ? "Due" : String(minutes));
+    if (!isDue) time.appendChild(el("small", "", "min"));
+    const key = `${stop.id}|${dep.line}|${dep.expected}|${dep.destination}`;
+    if (shownBefore.has(key) && shownBefore.get(key) !== minutes) time.classList.add("changed");
+    shownBefore.set(key, minutes);
+    board.appendChild(add(row, time));
+  }
+  // Point at a station's board: the station is picked out on the map (bus stops aren't drawn there)
+  if (!isBus) {
+    board.addEventListener("mouseenter", () => map.pickStation(stop.id));
+    board.addEventListener("mouseleave", () => map.pickStation(null));
+  }
+  return board;
+}
+
+/** The Commute page's map: your lines in their own colours, your stations, road works and HQ.
+    Returns ways to pick things out on it, used when you point at the lists beside it. */
 function drawCommuteMap(card, data, height) {
+  const nothing = { focusLine() {}, pickStation() {}, pickWorks() {} };
   if (!mapStore.data) {
     card.classList.add("map-waiting");
     card.appendChild(emptyMessage(mapStore.status === "failed" ? (mapStore.message || "The map couldn't load.")
       : "Getting the shapes of the lines from TfL (about a minute, only the first time)…"));
-    return;
+    return nothing;
   }
   const { hq, now } = data;
   const project = projectMap();
   const statusById = new Map(now.lines.map((line) => [line.id, line]));
-  const map = createMap(card, { height, store: commuteView, home: { lon: hq.lon, lat: hq.lat, zoom: 13 } });
-  const { layers, overlay } = map;
+  const map = createMap(card, { height, store: commuteView, home: { lon: hq.lon, lat: hq.lat, zoom: 14.5 } });
+  const { layers, overlay, motion } = map;
+  motion.classList.toggle("hide-motion", !mapLayers.motion);     // the same switch as on the live map
 
   // Lines: buses thin and quiet underneath, rail lines on top in their colours with a soft glow
   const parts = [];
@@ -948,9 +996,10 @@ function drawCommuteMap(card, data, height) {
     }
   });
 
-  // Your stations, labelled
+  // Your stations, labelled. A station on a disrupted line gets a ring spreading out from it.
   const railIds = new Set(watched.filter((l) => l.mode !== "bus").map((l) => l.id));
   const stations = project.stops.filter((stop) => stop.type === "station");
+  const stationGroups = new Map();
   // Two stations can share a name and almost a spot (Harlesden Underground and Overground),
   // so the map labels each place once, without the bracket. The tooltip keeps the full name.
   const labelled = new Set();
@@ -958,26 +1007,35 @@ function drawCommuteMap(card, data, height) {
     const first = stop.lines.find((id) => railIds.has(id));
     const place = stop.name.replace(/\s*\(.*\)\s*$/, "");
     const group = add(svg("g", { class: "c-station" }),
-      svg("circle", { r: 6.5, stroke: first ? lineColour({ id: first }) : OTHER_COLOUR }));
+      svg("circle", { r: 6.5, stroke: first ? lineColour({ id: first }) : OTHER_COLOUR }),
+      svg("circle", { class: "c-ring", r: 15 }));
     if (!labelled.has(place)) {
       labelled.add(place);
       group.appendChild(svg("text", { class: "c-label", x: 11, y: -9 }, place));
     }
     pin(map, layers.markers, stop.lon, stop.lat, group);
+    stationGroups.set(stop.id, group);
     const deps = (now.stops.find((s) => s.id === stop.id) || { departures: [] });
     withTip(group, stop.name, () => {
       const rows = dueDepartures(deps, 4).map(({ dep, minutes }) => [`${dep.line} to ${dep.destination}`, dueText(minutes)]);
       return rows.length ? rows : [["Next departures", "none in the latest check"]];
     });
+    const worst = stop.lines.map((id) => statusById.get(id)).filter((l) => l && l.disrupted)
+      .sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0];
+    // The ring animates its own size, so its place on the map goes on a group round it
+    if (worst) pin(map, motion, stop.lon, stop.lat, add(svg("g"), svg("circle", { class: "c-alert " + worst.level, r: 9 })));
   }
 
   // Road works near HQ
-  for (const work of now.works.filter((w) => w.lat !== null && w.lon !== null)) {
+  const worksNodes = [];
+  for (const work of now.works) {
+    if (work.lat === null || work.lon === null) { worksNodes.push(null); continue; }
     const node = pin(map, layers.markers, work.lon, work.lat,
       add(svg("g", { class: "c-works" + (work.closes_road ? " closure" : "") }),
           svg("path", { d: "M0 -11 L10 7 L-10 7 Z" }), svg("text", { y: 4.5, "text-anchor": "middle" }, "!")));
     const [title, rows] = worksTip(work);
     withTip(node, title, rows);
+    worksNodes.push(node);
   }
 
   // HQ: a pin and a label card
@@ -991,11 +1049,14 @@ function drawCommuteMap(card, data, height) {
   pin(map, layers.markers, hq.lon, hq.lat, hqGroup);
   withTip(hqGroup, hq.name, [["Postcode", hq.postcode]]);
 
-  // Start zoomed to fit your stations and HQ (once; after that the view is kept)
-  if (!commuteView.fitted) {
-    map.fit([mercator(hq.lon, hq.lat), ...stations.map((s) => s.m)], 70, 14.5);
-    commuteView.fitted = true;
-  }
+  // Picking things out: one line, one station or one set of works at a time
+  const focusLine = (id) => {
+    for (const group of groups.values()) group.classList.remove("focused");
+    const group = id && groups.get(id);
+    overlay.classList.toggle("focus", Boolean(group));
+    if (group) group.classList.add("focused");
+  };
+  const pickOne = (nodes, chosen) => { for (const node of nodes) if (node) node.classList.toggle("picked", node === chosen); };
 
   // "Nearby services": a key that's also a way in. Point to pick a line out; click for the live map.
   const chips = el("div", "chip-row");
@@ -1004,12 +1065,36 @@ function drawCommuteMap(card, data, height) {
   for (const line of shown) {
     const chip = button("", "service-chip", () => { state.mapFocus = line.id; location.hash = "#map"; }, "Show on the live map");
     add(chip, line.mode === "bus" ? lineMark(line) : colourDot(lineColour(line)), line.mode === "bus" ? `Bus ${line.name}` : line.name);
-    chip.addEventListener("mouseenter", () => { overlay.classList.add("focus"); groups.get(line.id).classList.add("focused"); });
-    chip.addEventListener("mouseleave", () => { overlay.classList.remove("focus"); groups.get(line.id).classList.remove("focused"); });
+    chip.addEventListener("mouseenter", () => focusLine(line.id));
+    chip.addEventListener("mouseleave", () => focusLine(null));
     chips.appendChild(chip);
   }
-  card.appendChild(add(el("div", "map-services"), add(el("div", "map-services-title"), lineMark({ mode: "bus", id: "" }), "Nearby services"), chips));
+  const services = add(el("div", "map-services"), add(el("div", "map-services-title"), lineMark({ mode: "bus", id: "" }), "Nearby services"), chips);
+  card.appendChild(services);
+
+  // Start centred on HQ, showing COMMUTE_RADIUS_KM all round (once; after that your view is kept). The
+  // "Nearby services" panel covers the bottom of the map, so HQ goes in the middle of the part above it.
+  if (!commuteView.fitted) {
+    const dLat = COMMUTE_RADIUS_KM / 111.32;
+    const dLon = COMMUTE_RADIUS_KM / (111.32 * Math.cos((hq.lat * Math.PI) / 180));
+    const covered = services.getBoundingClientRect().height + 26;
+    const [, hqY] = mercator(hq.lon, hq.lat);
+    const [, southY] = mercator(hq.lon, hq.lat - dLat);
+    const [westX] = mercator(hq.lon - dLon, hq.lat);
+    const [eastX] = mercator(hq.lon + dLon, hq.lat);
+    // fit the circle into the uncovered height, then move the centre down by half the covered strip
+    const [h, w] = [map.H - covered, map.W];
+    const zoom = Math.min(16, Math.log2(Math.min((w - 24) / (eastX - westX), (h - 24) / (2 * (southY - hqY)))));
+    map.centreOn([(westX + eastX) / 2, hqY + covered / 2 / 2 ** zoom], zoom);
+    commuteView.fitted = true;
+  }
   map.drawFull();
+
+  return {
+    focusLine,
+    pickStation: (id) => pickOne(stationGroups.values(), id ? stationGroups.get(id) : null),
+    pickWorks: (index) => pickOne(worksNodes, index === null ? null : worksNodes[index]),
+  };
 }
 
 /** A stop's departures that haven't gone yet, soonest first, each with its minutes counted down live. */
@@ -1103,7 +1188,8 @@ function drawMap(main, data) {
   main.appendChild(layout);
   const H = Math.max(480, window.innerHeight - 230);
   side.style.maxHeight = H + "px";
-  const map = createMap(mapCard, { height: H, store: mapView, home: { lon: hq.lon, lat: hq.lat, zoom: 13 } });
+  // Starts close in round HQ (D-45); zoom out with − or the mouse wheel for the wider area
+  const map = createMap(mapCard, { height: H, store: mapView, home: { lon: hq.lon, lat: hq.lat, zoom: 14 } });
   const { layers, overlay, motion } = map;
   const applyLayers = () => {
     for (const [name, on] of Object.entries(mapLayers)) {
@@ -1600,6 +1686,7 @@ function renderHeader() {
   const kpis = document.getElementById("kpis");
   document.getElementById("title").textContent = PAGES[state.page].title;
   fresh.replaceChildren();
+  refreshed.title = "";
   if (state.error) {
     fresh.appendChild(el("span", "live critical", "OFFLINE"));
     refreshed.textContent = state.error;
@@ -1629,7 +1716,12 @@ function renderHeader() {
     refreshed.textContent = "Start the monitor";
   } else if (now.minutes_since > STALE_MINUTES) {
     fresh.appendChild(el("span", "live critical", "STALE"));
-    refreshed.textContent = `Last check ${dayTime(now.started)}, ${now.minutes_since} min ago. Is the monitor running?`;
+    refreshed.textContent = `Last check ${hhmm(now.started)} · ${now.minutes_since} min ago. Is the monitor running?`;
+  } else if (now.minutes_since > data.hq.every_minutes + LATE_GRACE_MINUTES) {
+    // The next check should have come by now (D-45): amber, before it turns red at STALE_MINUTES
+    fresh.appendChild(el("span", "live warning", "LATE"));
+    refreshed.textContent = `Last check ${hhmm(now.started)} · ${now.minutes_since} min ago`;
+    refreshed.title = `Checks are due every ${data.hq.every_minutes} minutes, so the next one is late.`;
   } else {
     const level = now.status === "ok" ? "" : now.status === "failed" ? " critical" : " warning";
     fresh.appendChild(el("span", "live" + level, now.status === "ok" ? "LIVE" : `LIVE · ${now.status.toUpperCase()}`));
@@ -1695,6 +1787,24 @@ function setupControls() {
     document.documentElement.dataset.theme = next;
     localStorage.setItem("theme", next);
     themeLabel();
+  });
+
+  // Sidebar: full or icons only (D-45), remembered in this browser. The maps are drawn to the width they
+  // had, so the page is drawn again once the sidebar has finished sliding.
+  const shell = document.querySelector(".shell");
+  const collapse = document.getElementById("collapse");
+  const setCollapsed = (on) => {
+    shell.classList.toggle("collapsed", on);
+    collapse.setAttribute("aria-expanded", String(!on));
+    collapse.title = on ? "Make the sidebar wider" : "Make the sidebar narrower";
+    collapse.querySelector(".nav-label").textContent = on ? "Expand" : "Collapse";
+  };
+  setCollapsed(localStorage.getItem("sidebar") === "collapsed");
+  collapse.addEventListener("click", () => {
+    const on = !shell.classList.contains("collapsed");
+    setCollapsed(on);
+    localStorage.setItem("sidebar", on ? "collapsed" : "open");
+    setTimeout(render, 280);
   });
 
   let resizeTimer;

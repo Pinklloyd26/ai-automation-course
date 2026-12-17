@@ -68,6 +68,24 @@ Update, 2026-12-17 (new design, D-44): the dashboard rebuilt to Nick's mock-up.
       panel. Not checked: narrow windows (under 1200 px the page stacks into one column; looked at in
       code only), and Nick's own browser. PASS, with those two not run.
 
+Update, 2026-12-17 (design refinements, D-45): changes from the design review Nick shared.
+    Target (set when the work began, but written down here only afterwards): 173/173 still pass (TC-30 now
+      also checks the page is told run_every_minutes); no script errors; the header marker shows LIVE at
+      8 minutes, LATE (amber) after 20 and STALE (red) after 30; pointing at a disruption, a station's board
+      and a works row each picks one thing out on the map; the sidebar folds to icons; CPU on the live map
+      no worse than after D-42 (8.9% idle, 19.2% interacting, all Edge processes, same 25-second test).
+    Actual: 173/173 pass (evidence/dashboard_all_tests.txt). Scripted in headless Edge: 8 min -> LIVE,
+      22 min -> LATE (amber), 31 min -> STALE; hovering a disruption focused 1 line, a station board picked
+      1 station, a works row picked 1 works marker; collapsed sidebar 76 px wide; no script errors.
+      Screenshots compared in dark and light. Found and fixed while checking: the works table wider than
+      its column (page scrolled sideways); disruption rings drawn in the map's corner (their animation
+      replaced their position); the services panel hiding North Acton; the header overlapping when the
+      STALE message was long, then wrapping onto two rows.
+      CPU, live map, three runs: idle 7.8-12.7%, interacting 17.9-25.1%; Commute page: idle 6.7%,
+      interacting 16.5%. The live map is in the same range as after D-42, perhaps a little higher; the
+      run-to-run spread is wider than the difference, so no firm conclusion. Still far below the 50-58%
+      before D-42. PASS, with Nick's own browser and narrow windows not run.
+
 Evidence key:
   [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
       run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt

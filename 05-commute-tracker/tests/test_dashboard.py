@@ -124,8 +124,9 @@ check("TC-30", "A missing history folder reads as empty, not an error",
 # ----- Now page -----------------------------------------------------------------------------
 data = ds.build_dashboard(history, CONFIG, NOW, "7d", "all")
 now = data["now"]
-check("TC-30", "Now: the latest run is shown (11:00), 60 minutes old, status partial",
-      now["run_id"] == R2 and now["minutes_since"] == 60 and now["status"] == "partial")
+check("TC-30", "Now: the latest run is shown (11:00), 60 minutes old, status partial; the page is told how often checks run",
+      now["run_id"] == R2 and now["minutes_since"] == 60 and now["status"] == "partial"
+      and data["hq"]["every_minutes"] == CONFIG["run_every_minutes"])
 check("TC-30", "Now: counts 1 disrupted, 0 severe, 2 lines, 2 works, 1 closure",
       now["counts"] == {"disrupted": 1, "severe": 0, "lines": 2, "works": 2, "closures": 1})
 check("TC-30", "Now: problem lines first (Central before Bakerloo), with line id, reason and status level",

@@ -1,4 +1,4 @@
-New design (D-44), 2026-12-17: python tests/run_all.py after rebuilding the dashboard's look to Nick's mock-up (D-43 refactor included).
+Design refinements (D-45), 2026-12-17: python tests/run_all.py after the changes from the design review (includes D-43 and D-44).
 The server's request lines (403/404/405) come from TC-38's safety checks; the server prints refused requests by design.
 
 
@@ -141,18 +141,18 @@ PASS  --  Real automation.log not written by these tests
 61/61 passed
 
 ===== test_dashboard.py =====
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET / HTTP/1.1" 403 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET /config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET /.env HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET /dashboard_server.py HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET /../config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "GET /web/app.js/../../config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "POST /api/dashboard HTTP/1.1" 405 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "PUT /api/dashboard HTTP/1.1" 405 -
-127.0.0.1 - - [17/Dec/2026 14:55:13] "DELETE /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET / HTTP/1.1" 403 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET /config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET /.env HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET /dashboard_server.py HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET /../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "GET /web/app.js/../../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "POST /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "PUT /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 15:33:23] "DELETE /api/dashboard HTTP/1.1" 405 -
 PASS  TC-30  read_all_history reads all five files (with the UTF-8 marker) by name
 PASS  TC-30  A missing history folder reads as empty, not an error
-PASS  TC-30  Now: the latest run is shown (11:00), 60 minutes old, status partial
+PASS  TC-30  Now: the latest run is shown (11:00), 60 minutes old, status partial; the page is told how often checks run
 PASS  TC-30  Now: counts 1 disrupted, 0 severe, 2 lines, 2 works, 1 closure
 PASS  TC-30  Now: problem lines first (Central before Bakerloo), with line id, reason and status level
 PASS  TC-30  Now: works nearest first, with map position

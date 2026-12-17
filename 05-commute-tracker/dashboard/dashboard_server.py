@@ -385,7 +385,9 @@ def build_dashboard(history, config, now, range_name="7d", period="all"):
     return {
         "generated": now.strftime("%Y-%m-%dT%H:%M:%S"),
         "hq": {"name": config["hq_name"], "postcode": config["hq_postcode"], "radius_km": config["road_radius_km"],
-               "lat": config["hq_location"]["lat"], "lon": config["hq_location"]["lon"]},
+               "lat": config["hq_location"]["lat"], "lon": config["hq_location"]["lon"],
+               # how often the monitor checks TfL, so the page can tell a late check from an on-time one (D-45)
+               "every_minutes": config["run_every_minutes"]},
         "peaks": config["peak_windows"],
         "filters": {"range": range_name, "period": period, "runs": len(runs),
                     "first": min((run["started_local"] for run in runs), default=None),
