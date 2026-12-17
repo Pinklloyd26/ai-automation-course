@@ -102,5 +102,7 @@ When you change how something behaves, update the docs that describe it:
 
 ## Working with AI assistants
 
-AI assistants (Claude Code) are used on this repo. Their working rules are in [CLAUDE.md](CLAUDE.md).
-These rules apply to them as well as to people.
+AI assistants are used on this repo. Their working rules are in [AGENTS.md](AGENTS.md), the one file every
+AI tool should follow. Tool-specific files such as [CLAUDE.md](CLAUDE.md) only add that tool's specifics.
+The rules in this file apply to AI assistants as well as to people. If you bring in a new AI tool, point it
+at AGENTS.md rather than writing its rules again.

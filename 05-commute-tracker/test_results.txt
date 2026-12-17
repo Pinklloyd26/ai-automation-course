@@ -1,0 +1,73 @@
+PARK ROYAL COMMUTE MONITOR - TEST RESULTS
+==========================================
+Workshop Part 6 deliverable (EG_02 2.7). Test cases and their predicted results are in
+docs/07_test_plan.md. Each result is recorded here when the test is run.
+"If it isn't recorded, it didn't happen." (DG_07)
+
+Status: NOT YET RUN. The build hasn't started (design approved 2026-12-17).
+
+
+WORKSHOP TABLE (EG_02 2.7)
+--------------------------
+Test                                   Pass/Fail   Evidence
+API returned data                      -           TC-01
+Report created                         -           TC-01
+Team filter worked (line/stop/road)    -           TC-06, TC-09, TC-19
+Configuration loaded                   -           TC-01, TC-14
+
+
+DETAILED RESULTS
+----------------
+Format for each test:
+  ID / test / date and time run / expected / actual / PASS or FAIL / issue and how it was resolved
+
+TC-01  Normal run                          -
+TC-02  Second run adds to history          -
+TC-03  Disrupted rule                      -
+TC-04  Severe rule                         -
+TC-05  Several statuses on one line        -
+TC-06  Radius filter                       -
+TC-07  Active-now filter                   -
+TC-08  Road closure flag                   -
+TC-09  Arrivals window and limit           -
+TC-10  Period tags (boundaries)            -
+TC-11  Retention                           -
+TC-12  Command-line override               -
+TC-13  Repeat mode                         -
+TC-14  Missing config file                 -
+TC-15  Invalid JSON                        -
+TC-16  Missing setting                     -
+TC-17  Out-of-range values                 -
+TC-18  Empty optional list                 -
+TC-19  Invalid line ID                     -
+TC-20  Invalid stop ID                     -
+TC-21  Invalid road ID                     -
+TC-22  Different site                      -
+TC-23  No network                          -
+TC-24  TfL too busy (429)                  -
+TC-25  Output is correct (validation)      -
+TC-26  Unexpected data format              -
+TC-27  Invalid output location             -
+TC-28  History file locked                 -
+TC-29  Nothing to report                   -
+TC-30  Power BI integration                -
+
+NC-01  No secrets or personal data         -
+NC-02  Speed and call count                -
+NC-03  CSV format                          -
+NC-04  Dependencies                        -
+NC-05  Attribution                         -
+NC-06  Supportable by someone else         -
+
+
+ISSUES FOUND
+------------
+#  Issue  Impact  How it was resolved
+
+Found during design (live API checks, 2026-12-17), before any code was written:
+D1  TfL silently drops an unknown line ID from a list (HTTP 200)  A misspelt line would never be
+    monitored, with no error  ->  Design: compare requested and returned IDs, and warn (FR-14, TC-19)
+D2  One unknown road ID makes the whole roads call fail (HTTP 404)  One typo would blank the roads
+    feed  ->  Design: one call per road (D-15, TC-21)
+D3  TfL road status covers the whole road (A40 "Serious" from works miles away)  Misleading
+    dashboard  ->  Design: filter disruptions by distance from HQ (rule 3)

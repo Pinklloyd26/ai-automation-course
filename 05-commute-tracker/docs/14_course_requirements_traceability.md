@@ -1,0 +1,127 @@
+# Course requirements traceability
+
+Every requirement from the course documents, where this project meets it, and the evidence. Sources:
+- **EG_02:** Exercise Guide 2, section 2 (the workshop)
+- **DG_06 / DG_07 / DG_08:** the module 6–8 slides
+
+**Status key:**
+- ✅ Done (evidence exists)
+- 🟡 Designed (documented; evidence comes from the build)
+- ⬜ Not started
+
+Updated as the build progresses. At the end, every row should be ✅.
+
+## Workshop scenario (EG_02 2.1.3): "The automation should…"
+
+| Requirement | Met by | Evidence | Status |
+|---|---|---|---|
+| Connect to the API | TfL Unified API: six feeds | Solution design "TfL calls per run"; TC-01 | 🟡 |
+| Retrieve fixture and result information | Line status, arrivals, road status and disruptions | Data dictionary; TC-01, TC-25 | 🟡 |
+| Filter information according to user requirements | Lines, routes, stops and roads from config; rules 1–5 | Configuration guide; TC-06, TC-09, TC-19 | 🟡 |
+| Create an output report | `commute_report.txt` | Report layout in solution design; TC-01 | 🟡 |
+| Record activity in a log file | `automation.log` | Logging plan; TC-01, TC-14 | 🟡 |
+| Be configurable without changing code | `config.json` plus command-line options | Configuration guide; TC-12, TC-22 | 🟡 |
+
+## Workshop parts (EG_02 2.2–2.9)
+
+| Part | Requirement | Met by | Evidence | Status |
+|---|---|---|---|---|
+| 1 | Complete an Automation Definition Worksheet: inputs, processing, outputs, business rules | [03_automation_definition.md](03_automation_definition.md) | The worksheet | ✅ |
+| 1 | Inputs: league, team filter, output file (or equivalents) | Worksheet mapping table | 03, "The brief's football fields map across" | ✅ |
+| 1 | Business rule examples considered | Rules 1–5 | 03 and the solution design | ✅ |
+| 2 | Use AI to generate code that calls the API, gets JSON, shows basic information | AI development plan: starting prompt | Generated script and review notes | 🟡 |
+| 2 | Explain the API URL, requests, the JSON, the generated code; suggest prompt improvements | Review table in 06 | Filled-in review table | 🟡 |
+| 3 | Extract the fields and display them readably (home, away, status, score) | Line, status, reason; stop, line, destination, minutes; road, severity, distance | Data dictionary; report; TC-01 | 🟡 |
+| 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | TC-03 to TC-11 | 🟡 |
+| 5 | JSON configuration file, read by the script | `config.json` | Configuration guide; TC-14 to TC-18 | 🟡 |
+| 6 | Test: two leagues, valid team, invalid team, missing config | Two sites (TC-22); valid line (TC-01); invalid line/stop/road (TC-19 to TC-21); missing config (TC-14) | `test_results.txt` | 🟡 |
+| 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt` | 🟡 |
+| 7 | Log: script started, league selected, number processed, output file created, errors | Logging plan, "What each run logs" | `automation.log` extract in `evidence/` | 🟡 |
+| 7 | Create `automation.log` | As above | As above | 🟡 |
+| 8 | Use AI to help with documentation | AI development plan | Record of AI use | 🟡 |
+| 8 | README: purpose, configuration settings, dependencies, inputs, outputs, known limitations | [../README.md](../README.md) | README | 🟡 |
+
+## Final deliverables (EG_02 2.10)
+
+| Deliverable | File | Status |
+|---|---|---|
+| Main automation script | `commute_monitor.py` (the brief's `football_monitor.py`) | ⬜ |
+| Configuration settings | `config.json` | ⬜ |
+| Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ⬜ |
+| Execution log | `automation.log` | ⬜ |
+| Test results | `test_results.txt` | 🟡 (template ready) |
+| Support documentation | `README.md` (plus this `docs/` folder) | 🟡 |
+
+## Workshop success criteria (EG_02 2.10.1)
+
+| Criterion | Evidence | Status |
+|---|---|---|
+| Retrieve data from the API | TC-01, TC-25 | 🟡 |
+| Apply at least one business rule | TC-03 to TC-11 | 🟡 |
+| Use a configuration file | TC-12, TC-14 to TC-18 | 🟡 |
+| Generate an output report | TC-01; `evidence/commute_report.txt` | 🟡 |
+| Record activity in a log file | TC-01, TC-14, TC-28; `evidence/` log extract | 🟡 |
+| Be tested and validated | `test_results.txt` | 🟡 |
+| Include supporting documentation | README; `docs/` | 🟡 |
+
+## Workshop learning outcomes (EG_02 2.1.2)
+
+| Outcome | Where shown | Status |
+|---|---|---|
+| Define an automation solution | 03, 02 | ✅ |
+| Use AI to generate and improve code | 06; record of AI use | 🟡 |
+| Retrieve data from an API | Solution design; TC-01 | 🟡 |
+| Process JSON data | Data dictionary; TC-26 | 🟡 |
+| Apply business rules | Rules 1–5; TC-03 to TC-11 | 🟡 |
+| Use configuration files | Configuration guide | 🟡 |
+| Test and validate automation | Test plan; `test_results.txt` | 🟡 |
+| Add logging and monitoring information | Logging and monitoring plan; dashboard Data health page | 🟡 |
+| Create workplace documentation | `docs/`, README | 🟡 |
+
+## Module 6: Building flexible automations (DG_06)
+
+| Point | Where | Status |
+|---|---|---|
+| Configuration vs business logic | Configuration guide, first table | ✅ |
+| No hard-coded values (URL, thresholds, folders) | Every setting in the configuration guide | 🟡 |
+| Config file / user input / command-line: choose the right approach | Configuration guide, "Why a configuration file" | ✅ |
+| Command-line parameters (argparse) | Solution design "Command line"; TC-12, TC-13 | 🟡 |
+| Use AI to design and review configuration | 06, Part 5 row | 🟡 |
+| Integrate Python output with Power Automate | Not in this scope (D-07); done in the TVmaze project; alerting is improvement I-02/I-03 | ✅ (by reference) |
+
+## Module 7: Testing (DG_07)
+
+| Point | Where | Status |
+|---|---|---|
+| Functional, input and integration testing | Test plan sections | ✅ (planned) |
+| Manual checklist: before, after, integration | Test plan "Manual checklist" | ✅ (planned) |
+| Predict expected results before running | Every test case has its expected result | ✅ |
+| Normal, unusual and invalid cases; boundary values | TC-10 (time boundaries), TC-17 (ranges), TC-19 to TC-22 | ✅ (planned) |
+| Break the automation (network, config, invalid values) | TC-14 to TC-17, TC-23, TC-27, TC-28 | 🟡 |
+| Validate output is correct, not just that it ran | TC-25 | 🟡 |
+| Validation of config values; try/except on API and file writing | NFR-01, NFR-02, NFR-08 | 🟡 |
+| Record results: "If it isn't recorded, it didn't happen" | `test_results.txt` | 🟡 |
+| Use AI to design test cases; humans decide | 06, Part 6 row | 🟡 |
+
+## Module 8: Deploying for the workplace (DG_08)
+
+| Point | Where | Status |
+|---|---|---|
+| Identify risks | [09_risk_assessment.md](09_risk_assessment.md) | ✅ |
+| Logging and audit trail | Logging and monitoring, "Audit trail" | ✅ (designed) |
+| Error logging | Logging plan; TC-14, TC-28 | 🟡 |
+| Monitoring automation health | Logging and monitoring; dashboard Data health | 🟡 |
+| Recognise when human oversight is needed | Risk assessment, "Human oversight" | ✅ |
+| Document assumptions and decisions | Scope (assumptions); [12_decision_log.md](12_decision_log.md) | ✅ |
+| Documentation: purpose, config, dependencies, inputs/outputs, known issues, support and ownership | README; support and handover | 🟡 |
+| Using AI to review logs (sensitive data removed first) | Logging and monitoring, last section | ✅ (designed) |
+| Improvement plan: what, why, who benefits | [13_improvement_plan.md](13_improvement_plan.md) | ✅ |
+| "Could someone else support it?" | Support and handover; handover checklist | ✅ (designed) |
+
+## Module 8 lab deliverables (EG_02 1.4), applied here
+
+| Deliverable | Where | Status |
+|---|---|---|
+| Log file | `automation.log` | ⬜ |
+| README document | README | 🟡 |
+| Evidence that an error was logged successfully | TC-14 / TC-28 log lines in `evidence/` | ⬜ |
