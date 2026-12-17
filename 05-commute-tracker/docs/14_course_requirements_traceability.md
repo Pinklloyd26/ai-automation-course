@@ -49,7 +49,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Configuration settings | `config.json` | ✅ |
 | Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ✅ (`evidence/part7_commute_report.txt`) |
 | Execution log | `automation.log` | ✅ (`evidence/part7_automation_log.txt`) |
-| Test results | `test_results.txt` | ✅ (Part 6 run, plus the dashboard's TC-30, TC-38, TC-39, TC-40; NC-06 waits for another person) |
+| Test results | `test_results.txt` | ✅ (Part 6 run, plus the dashboard's TC-30, TC-38, TC-39, TC-40, TC-41; NC-06 waits for another person) |
 | Support documentation | `README.md` (plus this `docs/` folder) | ✅ |
 
 ## Workshop success criteria (EG_02 2.10.1)
@@ -61,7 +61,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Use a configuration file | `tests/test_config.py` 37/37 | ✅ |
 | Generate an output report | `evidence/part7_commute_report.txt`, `evidence/part7_output.txt`; TC-01, TC-29 in `tests/test_output.py` | ✅ |
 | Record activity in a log file | `evidence/part7_automation_log.txt`; `tests/test_output.py` 47/47 | ✅ |
-| Be tested and validated | `test_results.txt`; `tests/run_all.py` 203/203 (`evidence/dashboard_all_tests.txt`) | 🟡 (all run except NC-06) |
+| Be tested and validated | `test_results.txt`; `tests/run_all.py` 219/219 (`evidence/dashboard_all_tests.txt`) | 🟡 (all run except NC-06) |
 | Include supporting documentation | README; `docs/` | ✅ |
 
 ## Workshop learning outcomes (EG_02 2.1.2)

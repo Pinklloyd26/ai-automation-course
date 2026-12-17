@@ -1,4 +1,4 @@
-Lines timeline (D-48), 2026-12-17: python tests/run_all.py after replacing the Lines and Roads strips with a timeline (includes D-43 to D-47).
+Demo history (D-49), 2026-12-17: python tests/run_all.py after adding demo_history.py and its tests (TC-41; includes D-43 to D-48).
 The server's request lines (403/404/405) come from TC-38's safety checks; the server prints refused requests by design.
 
 
@@ -148,15 +148,15 @@ PASS  --  Real automation.log not written by these tests
 65/65 passed
 
 ===== test_dashboard.py =====
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET / HTTP/1.1" 403 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET /config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET /.env HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET /dashboard_server.py HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET /../config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "GET /web/app.js/../../config.json HTTP/1.1" 404 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "POST /api/dashboard HTTP/1.1" 405 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "PUT /api/dashboard HTTP/1.1" 405 -
-127.0.0.1 - - [17/Dec/2026 20:28:39] "DELETE /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET / HTTP/1.1" 403 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET /config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET /.env HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET /dashboard_server.py HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET /../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "GET /web/app.js/../../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "POST /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "PUT /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 21:19:37] "DELETE /api/dashboard HTTP/1.1" 405 -
 PASS  TC-30  read_all_history reads all six files (with the UTF-8 marker) by name
 PASS  TC-30  A missing history folder reads as empty, not an error
 PASS  TC-30  Now: the latest run is shown (11:00), 60 minutes old, status partial; the page is told how often checks run
@@ -230,5 +230,25 @@ PASS  TC-40  No saved file and TfL offline: 'failed', no crash (the panel just h
 PASS  --  Real config.json unchanged by these tests
 
 71/71 passed
+
+===== test_demo_history.py =====
+PASS  TC-41  Nothing saved: exit 1 with a plain message
+PASS  TC-41  save: exit 0 and says how many runs
+PASS  TC-41  save: all six files copied, byte for byte
+PASS  TC-41  load: exit 0, adds only the 2 missing runs
+PASS  TC-41  load: runs.csv in time order with no duplicates
+PASS  TC-41  load: all six files have the added runs' rows
+PASS  TC-41  load: every live row still there, unchanged
+PASS  TC-41  load: rows within a run keep their order
+PASS  TC-41  load: no .tmp files left
+PASS  TC-41  load: the monitor can still read every file (same columns)
+PASS  TC-41  load twice: nothing added, files unchanged
+PASS  TC-41  Locked file: exit 1 with the Excel message
+PASS  TC-41  Locked file: every live file unchanged
+PASS  TC-41  Older than retention_days: added, with a note the monitor will remove them
+PASS  TC-41  status: describes both, exit 0
+PASS  --  Real config.json, output/history and demo_history/ unchanged by these tests
+
+16/16 passed
 
 ALL PASSED

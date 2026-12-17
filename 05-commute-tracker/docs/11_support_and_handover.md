@@ -30,7 +30,12 @@ python commute_monitor.py                 # one run
 python commute_monitor.py --every 15      # every 15 minutes until Ctrl+C
 python commute_monitor.py --config other.json
 python tests/run_all.py                   # check it still works after any change (no TfL calls)
+python demo_history.py load              # add the saved demo history (demo_history/, in git) to the live history
 ```
+
+The demo history (D-49) is a saved copy of real runs, for a demo on a new machine or after the history was
+cleared. `load` adds only missing runs and never removes one; `save` replaces the saved copy with the live
+history (then commit it). If a history file is open in Excel, `load` stops and changes nothing.
 
 Leave about a minute between runs you start by hand: TfL limits back-to-back calls without a key.
 

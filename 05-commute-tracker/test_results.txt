@@ -142,6 +142,16 @@ Update, 2026-12-17 21:10 (busyness trend from two real readings, D-46/D-47): the
       Found and fixed: the "normal for" label rounded 21:10 to "9:15pm", but the comparison uses
       TfL's 21:00-21:15 slot; the label now names the slot's start ("9pm"). PASS.
 
+Update, 2026-12-17 (demo history in git, D-49): demo_history.py and demo_history/.
+    Target (set before the change, in docs/07 TC-41): save copies all six files; load adds only missing
+      runs, in time order, changing no live row; twice adds nothing; a locked file stops it and changes
+      nothing; nothing saved gives a plain message; a run past retention_days is added with a note; every
+      earlier check still passes.
+    Actual: TC-41 16/16; all 219/219 pass (26 + 41 + 65 + 71 + 16). Real: save -> 47 runs, Thu 17 Dec
+      10:28 to 21:10, 0.7 MB; load straight after -> "Nothing to add" (live history unchanged); the saved
+      files searched for names, emails, paths, the postcode and secrets: none. PASS. Not run: a load on
+      another machine (covered by TC-41's temporary folders).
+
 Evidence key:
   [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
       run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt
@@ -252,6 +262,10 @@ TC-40  Busier or quieter, better  Busyness saved per station (no data =      Fak
        or worse [R][L] (D-46)     blank); trends against the check before    (23 checks). Live: 3 readings saved;
                                   and a usual day; lines by status then      panel drawn from real history
                                   wait; usual profile cached; no crash
+
+TC-41  Demo history save and     save copies all six; load adds only        Temporary folders: as expected (16       PASS
+       load [R] (D-49)           missing runs, in order; twice adds         checks). Real save: 47 runs; real load
+                                 nothing; locked file changes nothing       straight after: nothing to add
 
 NC-01  No secrets or personal data    No personal data or secrets in outputs;     Requests: only line/stop/road IDs and    PASS
        [R][M]                         requests carry only TfL IDs (reworded,      the generic User-Agent ([R], 147 calls). note 3

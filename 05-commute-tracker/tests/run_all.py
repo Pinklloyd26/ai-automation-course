@@ -14,7 +14,8 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 SUITES = ["test_rules.py", "test_config.py", "test_output.py",   # business rules, settings, outputs and logging
-          "test_dashboard.py"]                                      # the dashboard and its map (D-38, D-39)
+          "test_dashboard.py",                                      # the dashboard and its map (D-38, D-39)
+          "test_demo_history.py"]                                   # saving and loading the demo history (D-49)
 
 failed = []
 for suite in SUITES:

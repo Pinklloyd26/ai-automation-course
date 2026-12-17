@@ -72,6 +72,8 @@ For each folder's contents, read its `README.md`.
 - Follow the workshop's part order (EG_02 2.3–2.9). Part 2's starting script is AI-generated on purpose;
   record prompts and review notes in `docs/06_ai_development_plan.md`.
 - Only `requests` and `tzdata` beyond the standard library.
+- Demo history (D-49): `demo_history/` is a saved copy in git. Run `python demo_history.py load` only when
+  Nick asks; it adds runs to the live history and never removes them. `save` replaces the saved copy: ask first.
 
 ## Open items
 

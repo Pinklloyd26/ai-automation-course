@@ -46,7 +46,16 @@ python commute_monitor.py --every          # repeat every 15 minutes (run_every_
 python tests/run_all.py                    # check everything still works (no TfL calls)
 
 python dashboard/dashboard_server.py       # the dashboard: opens http://127.0.0.1:8765/ (Ctrl+C stops it)
+
+python demo_history.py status             # the live history and the saved copy in git (D-49)
+python demo_history.py load               # add the saved runs to the live history (e.g. for a demo)
+python demo_history.py save               # replace the saved copy with the live history
 ```
+
+The live history (`output/history/`) isn't in git. A saved copy is, in `demo_history/` (47 runs from Thu 17 Dec
+2026). `load` only adds runs the live history doesn't have; it never removes one. The runs keep their real
+dates, so on another day use the dashboard's "Last 30 days" or "All" filter, and the monitor removes runs older
+than `retention_days` (90) at its next run.
 
 Leave about a minute between runs you start by hand: TfL limits back-to-back calls from users without a key.
 
