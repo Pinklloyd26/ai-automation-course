@@ -1,0 +1,39 @@
+PASS  TC-01  config.json passes every check
+PASS  TC-14  Missing file: exit 1 and 'config file not found'
+PASS  TC-14  ...and no traceback
+PASS  TC-15  Missing comma: exit 1, names the line and column
+PASS  TC-16  Deleted road_radius_km: named as missing
+PASS  TC-17  road_radius_km = -1: refused ('road_radius_km must be more than 0')
+PASS  TC-17  road_radius_km = 0: refused ('road_radius_km must be more than 0')
+PASS  TC-17  road_radius_km = 51: refused ('up to 50')
+PASS  TC-17  arrivals_window_minutes = 0: refused ('arrivals_window_minutes must be at least 1')
+PASS  TC-17  arrivals_per_direction = 'three': refused ('must be a whole number')
+PASS  TC-17  arrivals_per_direction = 2.5: refused ('must be a whole number')
+PASS  TC-17  retention_days = 0: refused ('retention_days must be at least 1')
+PASS  TC-17  timeout_seconds = true: refused ('timeout_seconds must be a number')
+PASS  TC-17  hq_location lat 0: refused ('hq_location must be in the UK')
+PASS  TC-17  hq_postcode 'HQ': refused ('hq_postcode must be a UK postcode')
+PASS  TC-17  api_root http://: refused ('api_root must be an https://')
+PASS  TC-17  rail_lines empty: refused ('rail_lines needs at least one value')
+PASS  TC-17  rail_lines as text: refused ('rail_lines must be a list')
+PASS  TC-17  station without a name: refused ('stations must be a list of')
+PASS  TC-17  good and severe overlap: refused ('can't share a status')
+PASS  TC-17  peak window backwards: refused ('start before end')
+PASS  TC-17  peak window bad time: refused ('two HH:MM times')
+PASS  TC-17  peak windows overlap: refused ('overlap')
+PASS  TC-17  timezone made up: refused ('timezone must be a time zone name')
+PASS  TC-17  run_every_minutes = 1: refused ('run_every_minutes must be at least 5')
+PASS  TC-17  report_file blank: refused ('report_file must not be blank')
+PASS  TC-17  Three problems at once: all three reported together
+PASS  TC-17  Through main(): exit 1, names the file used, no traceback
+PASS  TC-18  bus_routes empty: accepted (feed skipped at run time)
+PASS  TC-18  roads, rail_operators, stations, bus_stops empty: accepted
+PASS  TC-12  --road-radius-km 3 and --arrivals-window 10 override the config
+PASS  TC-12  ...and are checked like the file (--road-radius-km -1 refused)
+PASS  TC-12  No options: config values unchanged
+PASS  TC-13  --every with no number uses run_every_minutes (option value 0)
+PASS  TC-13  --every 5 gives 5
+PASS  TC-27  output_folder Z:\nowhere: exit 1, plain message
+PASS  --  Real config.json unchanged by these tests
+
+37/37 passed

@@ -80,14 +80,22 @@ Why these were chosen is in [03_automation_definition.md](03_automation_definiti
 
 ## Validation messages (examples)
 
+Every problem is reported at once (not one per run), naming the file actually used. These are the real
+messages, taken from the tests in `tests/test_config.py` and `evidence/part5_config_errors.txt`:
+
 | Problem | Message |
 |---|---|
-| File missing | `Stopped: config file not found: C:\...\config.json` |
-| Not valid JSON | `Stopped: config.json isn't valid JSON (line 12, column 5). Check for a missing comma or quote.` |
+| File missing | `Stopped: config file not found: no_such_config.json` |
+| Not valid JSON | `Stopped: config.json isn't valid JSON (line 3, column 3). Check for a missing comma or quote` |
 | Setting missing | `Stopped: config.json is missing these settings: road_radius_km` |
-| Out of range | `Stopped: road_radius_km must be more than 0 and up to 50 (it's -1).` |
-| Wrong type | `Stopped: arrivals_per_direction must be a whole number (it's "three").` |
-| Peak window | `Stopped: peak_windows "AM peak" must be two HH:MM times, start before end.` |
+| Out of range | `Stopped: config.json has a problem:` / `- road_radius_km must be more than 0 and up to 50 (it's -1)` |
+| Wrong type | `- arrivals_per_direction must be a whole number (it's "three")` |
+| Peak window | `- peak_windows "AM peak" must be two HH:MM times, start before end` |
+| Several at once | `Stopped: config.json has 3 problems:` followed by one line each |
+| Output folder | `Stopped: couldn't create or write to the output_folder ...\Z:\nowhere. Check the path in the config` |
+
+Every one ends the run with exit code 1, before any TfL call. Empty `bus_routes`, `rail_operators`, `roads`,
+`stations` or `bus_stops` are allowed: that feed is skipped with a note.
 
 ## Changing a setting safely
 

@@ -1,0 +1,37 @@
+{
+  "api_root": "https://api.tfl.gov.uk",
+  "timeout_seconds": 10,
+  "hq_name": "Bighams HQ, Park Royal",
+  "hq_postcode": "NW10 7AW",
+  "hq_location": {"lat": 51.534084, "lon": -0.268441},
+  "rail_lines": ["bakerloo", "lioness", "central", "piccadilly", "elizabeth", "mildmay"],
+  "bus_routes": ["187", "224", "226", "228", "260", "440", "487"],
+  "rail_operators": ["great-western-railway", "chiltern-railways"],
+  "roads": ["a40", "a406"],
+  "stations": [
+    {"id": "940GZZLUHSN", "name": "Harlesden (Underground)"},
+    {"id": "910GHARLSDN", "name": "Harlesden (Overground)"},
+    {"id": "940GZZLUNAN", "name": "North Acton"},
+    {"id": "940GZZLUPKR", "name": "Park Royal"},
+    {"id": "910GWLSDJHL", "name": "Willesden Junction (Overground)"},
+    {"id": "910GACTONML", "name": "Acton Main Line"}
+  ],
+  "bus_stops": [
+    {"id": "490003652E", "name": "Barretts Green Road (U), towards Harlesden"},
+    {"id": "490003652S", "name": "Barretts Green Road (W), towards Alperton / Park Royal"},
+    {"id": "490004925C", "name": "Central Middlesex Hospital (C), towards Acton"},
+    {"id": "490004925A", "name": "Central Middlesex Hospital (A), towards Harlesden"}
+  ],
+  "road_radius_km": 5,
+  "arrivals_window_minutes": 30,
+  "arrivals_per_direction": 3,
+  "good_statuses": ["Good Service"],
+  "severe_statuses": ["Severe Delays", "Part Closure", "Planned Closure", "Suspended", "Part Suspended", "Service Closed"],
+  "peak_windows": {"AM peak": ["07:00", "10:00"], "PM peak": ["16:00", "19:00"]},
+  "timezone": "Europe/London",
+  "output_folder": "output",
+  "history_folder": "output/history",
+  "report_file": "commute_report.txt",
+  "retention_days": 90,
+  "run_every_minutes": 15
+}

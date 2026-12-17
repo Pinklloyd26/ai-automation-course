@@ -2,73 +2,54 @@
 Park Royal Commute Monitor: how is the journey to Bighams HQ running?
 
 Reads Transport for London's open data for the tube, Overground, Elizabeth line, National Rail,
-buses and roads around HQ, and turns it into tidy records.
+buses and roads around HQ, applies the business rules, and shows the result, disruption first.
 
-Build stage: workshop Part 4 (business rules). Still to come, as planned in docs/:
-  Part 5  settings moved into config.json, with validation and command-line options
-  Part 7  logging to automation.log, history files and the report
+Build stage: workshop Part 5 (configuration). Still to come, as planned in docs/:
+  Part 7  logging to automation.log, history files and the report file
 The Part 2 starting script it grew from is in evidence/part2_starting_script.py.
 
 Run it from this folder:
-    python commute_monitor.py
+    python commute_monitor.py                      one run, using config.json
+    python commute_monitor.py --every              repeat every run_every_minutes until Ctrl+C
+    python commute_monitor.py --every 5            repeat every 5 minutes
+    python commute_monitor.py --config other.json  use a different settings file
+    python commute_monitor.py --road-radius-km 3 --arrivals-window 10   one-off overrides
+Exit codes: 0 ok, 2 partial (something was skipped), 1 failed (bad settings or nothing fetched).
 """
+import argparse
 import json
 import math
 import re
+import sys
 import time
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 
-# =====================================================================================
-# Settings (temporary: these move into config.json in Part 5)
-# =====================================================================================
+SCRIPT_FOLDER = Path(__file__).resolve().parent
+DEFAULT_CONFIG = SCRIPT_FOLDER / "config.json"
 
-API_ROOT = "https://api.tfl.gov.uk"
+# How the code talks to TfL. These are how the program works, not business settings, so they stay
+# in the code (docs/05_configuration_guide.md, "Configuration or business logic?").
 USER_AGENT = "ai-automation-course-commute-monitor/1.0"   # says what's calling; nothing personal
-TIMEOUT_SECONDS = 10           # give up on a TfL call after this long (review finding 5)
-RATE_LIMIT_RETRIES = 2         # if TfL says "too many requests" (429) or is slow, retry this many times...
-RATE_LIMIT_WAIT_SECONDS = 2    # ...waiting this long each time
+RETRIES = 2              # if TfL says "too many requests" (429) or is slow, retry this many times...
+RETRY_WAIT_SECONDS = 2   # ...waiting this long each time
 
-LOCAL_TIME = ZoneInfo("Europe/London")
-HQ_LAT, HQ_LON = 51.534084, -0.268441    # NW10 7AW. Only used for distances; never sent anywhere
-
-RAIL_LINES = ["bakerloo", "lioness", "central", "piccadilly", "elizabeth", "mildmay"]
-BUS_ROUTES = ["187", "224", "226", "228", "260", "440", "487"]
-RAIL_OPERATORS = ["great-western-railway", "chiltern-railways"]
-ROADS = ["a40", "a406"]
-STATIONS = [
-    {"id": "940GZZLUHSN", "name": "Harlesden (Underground)"},
-    {"id": "910GHARLSDN", "name": "Harlesden (Overground)"},
-    {"id": "940GZZLUNAN", "name": "North Acton"},
-    {"id": "940GZZLUPKR", "name": "Park Royal"},
-    {"id": "910GWLSDJHL", "name": "Willesden Junction (Overground)"},
-    {"id": "910GACTONML", "name": "Acton Main Line"},
-]
-BUS_STOPS = [
-    {"id": "490003652E", "name": "Barretts Green Road (U)"},
-    {"id": "490003652S", "name": "Barretts Green Road (W)"},
-    {"id": "490004925C", "name": "Central Middlesex Hospital (C)"},
-    {"id": "490004925A", "name": "Central Middlesex Hospital (A)"},
-]
-
-# Business rules (docs/04_solution_design.md, "Business rules in detail")
-GOOD_STATUSES = ["Good Service"]                                       # rule 1
-SEVERE_STATUSES = ["Severe Delays", "Part Closure", "Planned Closure",
-                   "Suspended", "Part Suspended", "Service Closed"]    # rule 2
-ROAD_RADIUS_KM = 5                                                     # rule 3
-ARRIVALS_WINDOW_MINUTES = 30                                           # rule 4
-ARRIVALS_PER_DIRECTION = 3                                             # rule 4
-PEAK_WINDOWS = {"AM peak": ("07:00", "10:00"), "PM peak": ("16:00", "19:00")}   # rule 5
+EXIT_OK, EXIT_FAILED, EXIT_PARTIAL = 0, 1, 2
 
 
 class TflError(Exception):
     """A TfL call that didn't work, with a plain-English message saying why."""
 
 
-# Problems that didn't stop the run (a stop or road skipped, incomplete data). Shown at the end;
-# from Part 7 they're logged as warnings and mark the run "partial".
+class ConfigError(Exception):
+    """config.json can't be used. The message lists every problem found."""
+
+
+# Problems that didn't stop the run (a stop or road skipped, incomplete data). They make the run
+# "partial". From Part 7 they're also logged as warnings.
 warnings = []
 
 
@@ -78,32 +59,203 @@ def warn(message):
 
 
 # =====================================================================================
-# Talking to TfL
+# 1. Configuration (workshop Part 5). Every setting and its valid values are listed in
+#    docs/05_configuration_guide.md; check_config() enforces that list.
 # =====================================================================================
 
-def get_json(path):
+REQUIRED_SETTINGS = [
+    "api_root", "timeout_seconds", "hq_name", "hq_postcode", "hq_location",
+    "rail_lines", "bus_routes", "rail_operators", "roads", "stations", "bus_stops",
+    "road_radius_km", "arrivals_window_minutes", "arrivals_per_direction",
+    "good_statuses", "severe_statuses", "peak_windows", "timezone",
+    "output_folder", "history_folder", "report_file", "retention_days", "run_every_minutes",
+]
+
+
+def read_options(arguments=None):
+    """The command-line options (course module 6: suitable for scheduled, unattended runs)."""
+    parser = argparse.ArgumentParser(description="Check how the journey to Bighams HQ is running, using TfL open data.")
+    parser.add_argument("--config", default=str(DEFAULT_CONFIG), help="settings file to use (default: config.json)")
+    parser.add_argument("--every", nargs="?", type=int, const=0, metavar="MINUTES",
+                        help="repeat until Ctrl+C, every MINUTES (default: run_every_minutes in the config)")
+    parser.add_argument("--road-radius-km", type=float, help="override road_radius_km for this run")
+    parser.add_argument("--arrivals-window", type=int, help="override arrivals_window_minutes for this run")
+    return parser.parse_args(arguments)
+
+
+def load_config(path):
+    """Read the settings file. Raises ConfigError with a plain-English message if it can't."""
+    path = Path(path)
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ConfigError(f"{path.name} isn't valid JSON (line {error.lineno}, column {error.colno}). "
+                          "Check for a missing comma or quote") from None
+    except (OSError, UnicodeDecodeError) as error:
+        raise ConfigError(f"couldn't read {path.name}: {error}") from None
+
+
+def apply_overrides(config, options):
+    """Command-line values replace config values for this run only. The file isn't changed."""
+    if options.road_radius_km is not None:
+        config["road_radius_km"] = options.road_radius_km
+    if options.arrivals_window is not None:
+        config["arrivals_window_minutes"] = options.arrivals_window
+    return config
+
+
+def is_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_whole_number(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def check_config(config, file_name="config.json"):
+    """Check every setting before any TfL call (NFR-01). Raises ConfigError listing ALL problems.
+
+    Reporting everything at once saves fixing one problem, re-running, and finding the next.
+    """
+    if not isinstance(config, dict):
+        raise ConfigError(f"{file_name} must be a JSON object ({{ ... }}) of settings")
+    missing = [name for name in REQUIRED_SETTINGS if name not in config]
+    if missing:
+        raise ConfigError(f"{file_name} is missing these settings: {', '.join(missing)}")
+
+    problems = []
+
+    def need(condition, message):
+        if not condition:
+            problems.append(message)
+
+    def check_range(name, low, high, whole=False, low_included=True):
+        value = config[name]
+        kind_ok = is_whole_number(value) if whole else is_number(value)
+        if not kind_ok:
+            problems.append(f"{name} must be a {'whole number' if whole else 'number'} (it's {json.dumps(value)})")
+        elif not ((low <= value if low_included else low < value) and value <= high):
+            lower = f"at least {low}" if low_included else f"more than {low}"
+            problems.append(f"{name} must be {lower} and up to {high} (it's {value})")
+
+    def check_text_list(name, can_be_empty):
+        value = config[name]
+        if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+            problems.append(f"{name} must be a list of text values, e.g. [\"a\", \"b\"]")
+        elif not value and not can_be_empty:
+            problems.append(f"{name} needs at least one value")
+
+    def check_stops(name):
+        value = config[name]
+        need(isinstance(value, list) and all(
+            isinstance(stop, dict) and isinstance(stop.get("id"), str) and stop["id"].strip()
+            and isinstance(stop.get("name"), str) and stop["name"].strip() for stop in value),
+            f'{name} must be a list of {{"id": "...", "name": "..."}} entries')
+
+    need(isinstance(config["api_root"], str) and config["api_root"].startswith("https://"),
+         "api_root must be an https:// address")
+    check_range("timeout_seconds", 1, 60)
+    need(isinstance(config["hq_name"], str) and config["hq_name"].strip(), "hq_name must not be blank")
+    need(isinstance(config["hq_postcode"], str)
+         and re.fullmatch(r"[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}", config["hq_postcode"].strip().upper()),
+         "hq_postcode must be a UK postcode, e.g. NW10 7AW")
+    location = config["hq_location"]
+    if not (isinstance(location, dict) and is_number(location.get("lat")) and is_number(location.get("lon"))):
+        problems.append('hq_location must be {"lat": number, "lon": number}')
+    else:
+        need(49 <= location["lat"] <= 61 and -9 <= location["lon"] <= 2,
+             f"hq_location must be in the UK (lat 49 to 61, lon -9 to 2; it's {location['lat']}, {location['lon']})")
+
+    check_text_list("rail_lines", can_be_empty=False)
+    for name in ("bus_routes", "rail_operators", "roads"):
+        check_text_list(name, can_be_empty=True)
+    check_stops("stations")
+    check_stops("bus_stops")
+
+    check_range("road_radius_km", 0, 50, low_included=False)
+    check_range("arrivals_window_minutes", 1, 120)
+    check_range("arrivals_per_direction", 1, 10, whole=True)
+    check_text_list("good_statuses", can_be_empty=False)
+    check_text_list("severe_statuses", can_be_empty=True)
+    if isinstance(config["good_statuses"], list) and isinstance(config["severe_statuses"], list):
+        overlap = set(config["good_statuses"]) & set(config["severe_statuses"])
+        need(not overlap, f"good_statuses and severe_statuses can't share a status ({', '.join(sorted(overlap))})")
+
+    windows = config["peak_windows"]
+    if not isinstance(windows, dict):
+        problems.append('peak_windows must be like {"AM peak": ["07:00", "10:00"]}')
+    else:
+        spans = []
+        for name, times in windows.items():
+            ok = (isinstance(times, list) and len(times) == 2
+                  and all(isinstance(t, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t) for t in times)
+                  and times[0] < times[1])
+            need(ok, f'peak_windows "{name}" must be two HH:MM times, start before end')
+            if ok:
+                spans.append((times[0], times[1], name))
+        spans.sort()
+        for (_, end, first), (start, _, second) in zip(spans, spans[1:]):
+            need(start >= end, f'peak_windows "{first}" and "{second}" overlap')
+
+    try:
+        ZoneInfo(config["timezone"])
+    except (ZoneInfoNotFoundError, TypeError, ValueError):
+        problems.append(f"timezone must be a time zone name such as Europe/London (it's {json.dumps(config['timezone'])})")
+
+    for name in ("output_folder", "history_folder", "report_file"):
+        need(isinstance(config[name], str) and config[name].strip(), f"{name} must not be blank")
+    check_range("retention_days", 1, 3650, whole=True)
+    check_range("run_every_minutes", 5, 1440, whole=True)
+
+    if problems:
+        raise ConfigError(f"{file_name} has " + ("a problem" if len(problems) == 1 else f"{len(problems)} problems")
+                          + ":\n   - " + "\n   - ".join(problems))
+    return config
+
+
+def prepare_output_folders(config):
+    """Create the output folders and prove they can be written to, before any TfL call (TC-27)."""
+    for name in ("output_folder", "history_folder"):
+        folder = SCRIPT_FOLDER / config[name]
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            probe = folder / ".write_test"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink()
+        except OSError:
+            raise ConfigError(f"couldn't create or write to the {name} {folder}. Check the path in the config") from None
+
+
+# =====================================================================================
+# 2. Talking to TfL
+# =====================================================================================
+
+def get_json(path, config):
     """Call one TfL address and return its reply as Python data.
 
     Fixes review findings 2, 3 and 5 from the starting script: it has a timeout, checks the
     status code before using the reply, and turns failures into a sentence a person can act on.
     """
-    url = API_ROOT + path
-    for attempt in range(RATE_LIMIT_RETRIES + 1):
-        retries_left = attempt < RATE_LIMIT_RETRIES
+    url = config["api_root"] + path
+    timeout = config["timeout_seconds"]
+    for attempt in range(RETRIES + 1):
+        retries_left = attempt < RETRIES
         try:
-            response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_SECONDS)
+            response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
         except requests.exceptions.Timeout:
-            # Seen in testing: one station took over 10 s once, then answered in 0.1 s. So retry.
+            # Seen in testing: one station took over 10 s once, then answered in 0.1 s. So retry (D-24).
             if retries_left:
                 print(f"   TfL was slow ({path}); trying again")
                 continue
-            raise TflError(f"TfL didn't answer within {TIMEOUT_SECONDS} seconds ({path})") from None
+            raise TflError(f"TfL didn't answer within {timeout} seconds ({path})") from None
         except requests.exceptions.ConnectionError:
             raise TflError("Couldn't reach TfL. Check the internet connection") from None
 
         if response.status_code == 429 and retries_left:
-            print(f"   TfL is busy (429); waiting {RATE_LIMIT_WAIT_SECONDS} s and trying again")
-            time.sleep(RATE_LIMIT_WAIT_SECONDS)
+            print(f"   TfL is busy (429); waiting {RETRY_WAIT_SECONDS} s and trying again")
+            time.sleep(RETRY_WAIT_SECONDS)
             continue
         if response.status_code == 404:
             raise TflError(f"TfL doesn't recognise {path} (404). Check the ID")
@@ -113,27 +265,27 @@ def get_json(path):
             return response.json()
         except ValueError:
             raise TflError(f"TfL's reply for {path} wasn't valid JSON") from None
-    raise TflError(f"TfL was still busy after {RATE_LIMIT_RETRIES} retries ({path})")
+    raise TflError(f"TfL was still busy after {RETRIES} retries ({path})")
 
 
 # =====================================================================================
-# Turning TfL's replies into tidy records (column names from the data dictionary in
-# docs/04_solution_design.md)
+# 3. Turning TfL's replies into tidy records (workshop Part 3). Column names are from the
+#    data dictionary in docs/04_solution_design.md.
 # =====================================================================================
 
-def local_time(utc_text):
-    """'2026-12-17T10:11:37Z' (TfL, UTC) -> '2026-12-17T10:11:37' (UK local time). Blank stays blank."""
+def local_time(utc_text, zone):
+    """'2026-12-17T10:11:37Z' (TfL, UTC) -> '2026-12-17T10:11:37' (local time). Blank stays blank."""
     if not utc_text:
         return ""
     moment = datetime.fromisoformat(utc_text.replace("Z", "+00:00"))
-    return moment.astimezone(LOCAL_TIME).strftime("%Y-%m-%dT%H:%M:%S")
+    return moment.astimezone(zone).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def distance_km(lat, lon):
+def distance_km(lat, lon, hq_location):
     """How far a point is from HQ, as the crow flies (the haversine formula), in kilometres."""
     earth_radius_km = 6371.0
-    lat1, lat2 = math.radians(HQ_LAT), math.radians(lat)
-    lat_change, lon_change = lat2 - lat1, math.radians(lon - HQ_LON)
+    lat1, lat2 = math.radians(hq_location["lat"]), math.radians(lat)
+    lat_change, lon_change = lat2 - lat1, math.radians(lon - hq_location["lon"])
     a = math.sin(lat_change / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(lon_change / 2) ** 2
     return round(2 * earth_radius_km * math.asin(math.sqrt(a)), 2)
 
@@ -149,11 +301,7 @@ def applies_now(status):
 
 
 def line_record(line):
-    """One line, route or operator. Keeps ALL its statuses, not just the first (review finding 4).
-
-    Which status counts as the line's overall status (the most serious) is a business rule,
-    so it's decided in Part 4. Here we only collect them.
-    """
+    """One line, route or operator, with ALL its statuses (review finding 4). Rules come later."""
     statuses = [{"severity_code": status.get("statusSeverity"),
                  "description": status.get("statusSeverityDescription", "Unknown"),
                  "reason": (status.get("reason") or "").strip(),
@@ -164,7 +312,7 @@ def line_record(line):
         "line_id": line.get("id", ""),
         "line_name": line.get("name", ""),
         "all_statuses": "; ".join(status["description"] for status in statuses),
-        "statuses": statuses,    # kept for Part 4's rules; not a history column
+        "statuses": statuses,    # used by the rules; not a history column
     }
 
 
@@ -178,7 +326,7 @@ def road_status_record(road):
     }
 
 
-def disruption_record(work):
+def disruption_record(work, config, zone):
     """One road disruption. Its map point is '[lon,lat]' (longitude first) in TfL's reply."""
     longitude, latitude = json.loads(work["point"])
     location = work.get("location", "")
@@ -191,16 +339,16 @@ def disruption_record(work):
         "severity": work.get("severity", ""),
         "closes_road": bool(work.get("hasClosures")),
         "location": location,
-        "distance_km": distance_km(latitude, longitude),
+        "distance_km": distance_km(latitude, longitude, config["hq_location"]),
         "latitude": latitude,
         "longitude": longitude,
-        "start_local": local_time(work.get("startDateTime")),
-        "end_local": local_time(work.get("endDateTime")),
-        "last_updated_local": local_time(work.get("lastModifiedTime")),
+        "start_local": local_time(work.get("startDateTime"), zone),
+        "end_local": local_time(work.get("endDateTime"), zone),
+        "last_updated_local": local_time(work.get("lastModifiedTime"), zone),
     }
 
 
-def arrival_record(arrival, stop, stop_type):
+def arrival_record(arrival, stop, stop_type, zone):
     """One vehicle due at a station or stop."""
     if stop_type == "bus stop":
         direction = f"towards {arrival.get('towards', '?')}"       # e.g. towards Harlesden Or Willesden
@@ -219,18 +367,18 @@ def arrival_record(arrival, stop, stop_type):
         "direction": direction,
         "destination": destination,
         "minutes_away": seconds // 60,
-        "expected_local": local_time(arrival.get("expectedArrival")),
+        "expected_local": local_time(arrival.get("expectedArrival"), zone),
         "seconds_away": seconds,     # for sorting; not a history column
     }
 
 
-def skip_broken(records_source, make_record, label):
+def skip_broken(items, make_record, label):
     """Make a record from each item, skipping (and counting) any with missing fields.
 
-    TfL could change its format: a missing field shouldn't crash the whole run (design: TC-26).
+    TfL could change its format: a missing field shouldn't crash the whole run (TC-26).
     """
     records, skipped = [], 0
-    for item in records_source:
+    for item in items:
         try:
             records.append(make_record(item))
         except (KeyError, TypeError, ValueError):
@@ -249,11 +397,11 @@ def check_all_returned(records, wanted, label):
 
 
 # =====================================================================================
-# Business rules (workshop Part 4). Each takes "now" or its settings as arguments, so
-# tests can give it a known time or value and check the answer.
+# 4. Business rules (workshop Part 4). Each takes its settings as arguments, so tests can
+#    give it known values and check the answer.
 # =====================================================================================
 
-def apply_line_rules(record):
+def apply_line_rules(record, good_statuses, severe_statuses):
     """Rules 1 and 2: work out a line's overall status, and whether it's disrupted or severe.
 
     Only statuses that apply now count (decision D-26). Planned ones, e.g. route 228's
@@ -266,23 +414,23 @@ def apply_line_rules(record):
     planned = [status for status in record["statuses"] if not status["is_now"]]
 
     def seriousness(status):
-        if status["description"] in SEVERE_STATUSES:
+        if status["description"] in severe_statuses:
             return 0
-        if status["description"] not in GOOD_STATUSES:
+        if status["description"] not in good_statuses:
             return 1
         return 2
 
     if current:
         worst = min(current, key=seriousness)     # min() keeps TfL's order when two are equally serious
     else:
-        worst = {"severity_code": 10, "description": GOOD_STATUSES[0], "reason": ""}
+        worst = {"severity_code": 10, "description": good_statuses[0], "reason": ""}
 
     record.update({
         "status": worst["description"],
         "all_statuses": "; ".join(status["description"] for status in current) or worst["description"],
         "severity_code": worst["severity_code"],
-        "disrupted": worst["description"] not in GOOD_STATUSES,
-        "severe": worst["description"] in SEVERE_STATUSES,
+        "disrupted": worst["description"] not in good_statuses,
+        "severe": worst["description"] in severe_statuses,
         "reason": worst["reason"],
         "planned": bool(planned),
         "planned_statuses": "; ".join(status["description"] for status in planned),
@@ -290,13 +438,12 @@ def apply_line_rules(record):
     return record
 
 
-def nearby_road_works(records, now, radius_km=None):
+def nearby_road_works(records, now, radius_km):
     """Rule 3: road works within the radius of HQ that are active now (no end date = ongoing).
 
-    `now` is a UK local time; TfL's start and end have already been converted to UK local
-    time in the same format, so they compare directly.
+    `now` is local time; TfL's start and end have already been converted to local time in the
+    same format, so they compare directly.
     """
-    radius_km = ROAD_RADIUS_KM if radius_km is None else radius_km
     now_text = now.strftime("%Y-%m-%dT%H:%M:%S")
     return sorted((record for record in records
                    if record["distance_km"] <= radius_km
@@ -305,10 +452,8 @@ def nearby_road_works(records, now, radius_km=None):
                   key=lambda record: record["distance_km"])
 
 
-def arrivals_to_keep(records, window_minutes=None, per_direction=None):
+def arrivals_to_keep(records, window_minutes, per_direction):
     """Rule 4: only arrivals due within the window, and only the soonest few per stop, line and direction."""
-    window_minutes = ARRIVALS_WINDOW_MINUTES if window_minutes is None else window_minutes
-    per_direction = ARRIVALS_PER_DIRECTION if per_direction is None else per_direction
     kept, counts = [], {}
     for record in sorted(records, key=lambda record: record["seconds_away"]):
         group = (record["stop_id"], record["line_name"], record["direction"])
@@ -318,18 +463,18 @@ def arrivals_to_keep(records, window_minutes=None, per_direction=None):
     return kept
 
 
-def period_of(moment):
-    """Rule 5: 'weekend', a peak name from PEAK_WINDOWS, or 'off-peak'. Start included, end excluded."""
+def period_of(moment, peak_windows):
+    """Rule 5: 'weekend', a peak name from peak_windows, or 'off-peak'. Start included, end excluded."""
     if moment.weekday() >= 5:                     # Saturday is 5, Sunday is 6
         return "weekend"
     clock = moment.strftime("%H:%M")
-    for name, (start, end) in PEAK_WINDOWS.items():
+    for name, (start, end) in peak_windows.items():
         if start <= clock < end:
             return name
     return "off-peak"
 
 
-def describe_run(now):
+def describe_run(now, peak_windows):
     """The tags every history row carries, so Power BI can slice by day, hour and period."""
     return {
         "run_id": now.strftime("%Y%m%d-%H%M%S"),
@@ -338,80 +483,82 @@ def describe_run(now):
         "date": now.strftime("%Y-%m-%d"),
         "day_of_week": now.strftime("%A"),
         "hour": now.hour,
-        "period": period_of(now),
+        "period": period_of(now, peak_windows),
     }
 
 
 # =====================================================================================
-# The six feeds
+# 5. The six feeds. Each returns its records; an empty list in the config skips the feed.
 # =====================================================================================
 
-def fetch_rail_lines():
-    records = skip_broken(get_json(f"/Line/{','.join(RAIL_LINES)}/Status"), line_record, "rail lines")
-    return check_all_returned(records, RAIL_LINES, "rail line")
+def fetch_line_status(config, setting, label):
+    """Rail lines or bus routes: one call for the whole list, then check nothing went missing."""
+    wanted = config[setting]
+    records = skip_broken(get_json(f"/Line/{','.join(wanted)}/Status", config), line_record, f"{label}s")
+    return check_all_returned(records, wanted, label)
 
 
-def fetch_bus_routes():
-    records = skip_broken(get_json(f"/Line/{','.join(BUS_ROUTES)}/Status"), line_record, "bus routes")
-    return check_all_returned(records, BUS_ROUTES, "bus route")
-
-
-def fetch_national_rail():
+def fetch_national_rail(config):
     """TfL only offers all 25 operators at once, so keep the ones we watch."""
-    operators = [line for line in get_json("/Line/Mode/national-rail/Status") if line.get("id") in RAIL_OPERATORS]
-    records = skip_broken(operators, line_record, "rail operators")
-    return check_all_returned(records, RAIL_OPERATORS, "rail operator")
+    wanted = config["rail_operators"]
+    operators = [line for line in get_json("/Line/Mode/national-rail/Status", config) if line.get("id") in wanted]
+    return check_all_returned(skip_broken(operators, line_record, "rail operators"), wanted, "rail operator")
 
 
-def fetch_road_status():
-    """One call per road: TfL fails the whole call if any road in a list is unknown (decision D-15).
+def fetch_road_status(config):
+    """One call per road: TfL fails the whole call if any road in a list is unknown (D-15).
 
     If one road fails, the others still count (NFR-03).
     """
     records = []
-    for road in ROADS:
+    for road in config["roads"]:
         try:
-            records += skip_broken(get_json(f"/Road/{road}/Status"), road_status_record, "roads")
+            records += skip_broken(get_json(f"/Road/{road}/Status", config), road_status_record, "roads")
         except TflError as error:
             warn(f"Road {road} skipped: {error}")
     return records
 
 
-def fetch_road_disruptions():
-    return skip_broken(get_json("/Road/all/Disruption"), disruption_record, "road disruptions")
+def fetch_road_disruptions(config, zone):
+    return skip_broken(get_json("/Road/all/Disruption", config),
+                       lambda work: disruption_record(work, config, zone), "road disruptions")
 
 
-def fetch_arrivals():
+def fetch_arrivals(config, zone):
     """One call per station or stop. If one fails, the others still count (NFR-03)."""
     records = []
-    for stop_type, stops in (("station", STATIONS), ("bus stop", BUS_STOPS)):
-        for stop in stops:
+    for stop_type, setting in (("station", "stations"), ("bus stop", "bus_stops")):
+        for stop in config[setting]:
             try:
-                arrivals = get_json(f"/StopPoint/{stop['id']}/Arrivals")
+                arrivals = get_json(f"/StopPoint/{stop['id']}/Arrivals", config)
             except TflError as error:
                 warn(f"{stop['name']} skipped: {error}")
                 continue
-            records += skip_broken(arrivals, lambda item, s=stop, t=stop_type: arrival_record(item, s, t), "arrivals")
+            records += skip_broken(arrivals, lambda item, s=stop, t=stop_type: arrival_record(item, s, t, zone),
+                                   "arrivals")
     return records
 
 
-FEEDS = [
-    ("Rail lines", fetch_rail_lines),
-    ("Bus routes", fetch_bus_routes),
-    ("National Rail", fetch_national_rail),
-    ("Road status", fetch_road_status),
-    ("Road disruptions", fetch_road_disruptions),
-    ("Arrivals", fetch_arrivals),
-]
+def feeds_for(config, zone):
+    """(name, setting it depends on, how to fetch it) for each feed."""
+    return [
+        ("Rail lines", "rail_lines", lambda: fetch_line_status(config, "rail_lines", "rail line")),
+        ("Bus routes", "bus_routes", lambda: fetch_line_status(config, "bus_routes", "bus route")),
+        ("National Rail", "rail_operators", lambda: fetch_national_rail(config)),
+        ("Road status", "roads", lambda: fetch_road_status(config)),
+        ("Road disruptions", None, lambda: fetch_road_disruptions(config, zone)),
+        ("Arrivals", None, lambda: fetch_arrivals(config, zone)),
+    ]
 
 
 # =====================================================================================
-# Showing the results (disruption first). Written to commute_report.txt from Part 7.
+# 6. Showing the results, disruption first. Written to commute_report.txt from Part 7.
 # =====================================================================================
 
-def show_results(run, lines, road_status, works, works_in_london, arrivals):
-    print(f"\nCOMMUTE TO BIGHAMS HQ (NW10 7AW): {run['day_of_week'][:3]} {run['started_local'][8:10]}"
-          f" {datetime.fromisoformat(run['started_local']):%b %Y, %H:%M} ({run['period']})")
+def show_results(config, run, lines, road_status, works, works_in_london, arrivals):
+    started = datetime.fromisoformat(run["started_local"])
+    print(f"\nCOMMUTE TO {config['hq_name'].upper()} ({config['hq_postcode']}): "
+          f"{started:%a %d %b %Y, %H:%M} ({run['period']})")
 
     disrupted = [line for line in lines if line["disrupted"]]
     print("\nDISRUPTION")
@@ -423,7 +570,7 @@ def show_results(run, lines, road_status, works, works_in_london, arrivals):
     if not disrupted:
         print("   Good service on every watched line, route and operator")
     closures = [work for work in works if work["closes_road"]]
-    print(f"   Roads: {len(works)} works within {ROAD_RADIUS_KM} km of HQ "
+    print(f"   Roads: {len(works)} works within {config['road_radius_km']:g} km of HQ "
           f"(of {works_in_london} across London), {len(closures)} closing a road")
     for work in works[:5]:
         closure = ", CLOSES THE ROAD" if work["closes_road"] else ""
@@ -447,39 +594,85 @@ def show_results(run, lines, road_status, works, works_in_london, arrivals):
         for road in road_status:
             print(f"   {road['road_name']}: {road['status_description']}")
 
-    print(f"\nNEXT DEPARTURES (next {ARRIVALS_WINDOW_MINUTES} minutes, up to {ARRIVALS_PER_DIRECTION} per line and direction)")
-    for stop in STATIONS + BUS_STOPS:
+    print(f"\nNEXT DEPARTURES (next {config['arrivals_window_minutes']} minutes, "
+          f"up to {config['arrivals_per_direction']} per line and direction)")
+    stops = config["stations"] + config["bus_stops"]
+    width = max((len(stop["name"]) for stop in stops), default=0)
+    for stop in stops:
         due = [arrival for arrival in arrivals if arrival["stop_id"] == stop["id"]]
         listed = ", ".join(f"{a['line_name']} to {a['destination']} {a['minutes_away']} min" for a in due[:4])
         more = f" (+{len(due) - 4} more)" if len(due) > 4 else ""
-        print(f"   {stop['name']:<32} {listed or 'nothing due'}{more}")
+        print(f"   {stop['name']:<{width}}  {listed or 'nothing due'}{more}")
 
 
-def main():
+# =====================================================================================
+# 7. One run, and the main program
+# =====================================================================================
+
+def run_once(config):
+    """Fetch, apply the rules, show the result. Returns the exit code: 0 ok, 2 partial, 1 failed."""
     started = time.monotonic()
-    now = datetime.now(LOCAL_TIME)
-    run = describe_run(now)
-    print(f"Checking TfL for the journey to Bighams HQ (run {run['run_id']})")
+    warnings.clear()
+    zone = ZoneInfo(config["timezone"])
+    now = datetime.now(zone)
+    run = describe_run(now, config["peak_windows"])
+    print(f"Checking TfL for the journey to {config['hq_name']} (run {run['run_id']})")
 
     results, failed = {}, []
-    for name, fetch in FEEDS:
+    for name, setting, fetch in feeds_for(config, zone):
+        if setting and not config[setting]:
+            print(f"   {name}: none listed in the config ({setting}), so skipped")
+            continue
         try:
             results[name] = fetch()
         except TflError as error:
             failed.append(name)
             print(f"   {name}: {error}. Carrying on with the other feeds")
 
-    # Apply the business rules (Part 4)
-    lines = [apply_line_rules(line)
+    lines = [apply_line_rules(line, config["good_statuses"], config["severe_statuses"])
              for name in ("Rail lines", "Bus routes", "National Rail") for line in results.get(name, [])]
     works_in_london = results.get("Road disruptions", [])
-    works = nearby_road_works(works_in_london, now)
-    arrivals = arrivals_to_keep(results.get("Arrivals", []))
+    works = nearby_road_works(works_in_london, now, config["road_radius_km"])
+    arrivals = arrivals_to_keep(results.get("Arrivals", []), config["arrivals_window_minutes"],
+                                config["arrivals_per_direction"])
 
-    show_results(run, lines, results.get("Road status", []), works, len(works_in_london), arrivals)
-    print(f"\n{len(FEEDS) - len(failed)} of {len(FEEDS)} feeds fetched, {len(warnings)} warnings, "
+    if not results:
+        print("\nStopped: nothing could be fetched from TfL this run")
+        return EXIT_FAILED
+    show_results(config, run, lines, results.get("Road status", []), works, len(works_in_london), arrivals)
+    status = "partial" if failed or warnings else "ok"
+    print(f"\nRun {status}: {len(results)} feeds fetched, {len(failed)} failed, {len(warnings)} warnings, "
           f"{time.monotonic() - started:.1f} s. Powered by TfL Open Data.")
+    return EXIT_PARTIAL if status == "partial" else EXIT_OK
+
+
+def main(arguments=None):
+    options = read_options(arguments)
+    try:
+        config = check_config(apply_overrides(load_config(options.config), options), Path(options.config).name)
+        prepare_output_folders(config)
+    except ConfigError as error:
+        print(f"Stopped: {error}")
+        return EXIT_FAILED
+
+    if options.every is None:
+        return run_once(config)
+
+    minutes = options.every or config["run_every_minutes"]
+    if minutes < 1:
+        print("Stopped: --every must be at least 1 minute")
+        return EXIT_FAILED
+    print(f"Running every {minutes} minutes. Press Ctrl+C to stop.\n")
+    try:
+        while True:
+            next_run = datetime.now() + timedelta(minutes=minutes)   # timed from the start, so runs don't drift
+            run_once(config)
+            print(f"\nNext run at {next_run:%H:%M}.\n")
+            time.sleep(max(0.0, (next_run - datetime.now()).total_seconds()))
+    except KeyboardInterrupt:
+        print("\nStopped by you (Ctrl+C).")
+        return EXIT_OK
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

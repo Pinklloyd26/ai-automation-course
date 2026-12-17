@@ -102,3 +102,20 @@ PART 4 BUSINESS RULE CHECKS (2026-12-17, offline, known data: tests/test_rules.p
 Live run with rules applied: evidence/part4_output.txt (Central Minor Delays and the 226
   diversion flagged; route 228 and both National Rail operators shown as planned; 7 road works
   within 5 km, none closing a road). Part 3 checks re-run: 18/18, no regressions.
+
+PART 5 CONFIGURATION CHECKS (2026-12-17, offline, copies of config.json: tests/test_config.py)
+-------------------------------------------------------------------------------------------
+37/37 passed, exit 0. Output: evidence/part5_config_tests.txt; messages: evidence/part5_config_errors.txt
+  TC-14 missing file (exit 1, no traceback); TC-15 invalid JSON (names line and column);
+  TC-16 missing setting named; TC-17 21 bad values each refused with the setting and the allowed
+  range, plus 3 problems reported together and exit 1 through main(); TC-18 empty optional lists
+  accepted; TC-12 overrides applied and checked like the file; TC-13 --every options parsed;
+  TC-27 Z:\nowhere output folder refused (exit 1); real config.json unchanged.
+Live: --road-radius-km 3 --arrivals-window 10 -> 1 road work within 3 km (7 at 5 km), departures
+  limited to 10 minutes, exit 0. bus_routes [] -> bus feed skipped with a note, 5 feeds, exit 0.
+  Normal run from config.json: evidence/part5_output.txt.
+Rule tests re-run after the change to arguments (D-28): 26/26.
+
+Issue found in Part 5:
+B3  Config error messages always said "config.json", even when --config named another file
+    Confusing when testing with other files  ->  Message names the file used (D-27)

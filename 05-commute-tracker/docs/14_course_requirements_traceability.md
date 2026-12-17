@@ -20,7 +20,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Filter information according to user requirements | Lines, routes, stops and roads from config; rules 1–5 | Configuration guide; TC-06, TC-09, TC-19 | 🟡 |
 | Create an output report | `commute_report.txt` | Report layout in solution design; TC-01 | 🟡 |
 | Record activity in a log file | `automation.log` | Logging plan; TC-01, TC-14 | 🟡 |
-| Be configurable without changing code | `config.json` plus command-line options | Configuration guide; TC-12, TC-22 | 🟡 |
+| Be configurable without changing code | `config.json` plus command-line options | `evidence/part5_output.txt`; override run in `test_results.txt` | ✅ |
 
 ## Workshop parts (EG_02 2.2–2.9)
 
@@ -33,7 +33,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | 2 | Explain the API URL, requests, the JSON, the generated code; suggest prompt improvements | Review table and 7 review findings in 06 | Answers drafted; **Nick to confirm in his own words** | 🟡 |
 | 3 | Extract the fields and display them readably (home, away, status, score) | Line, status, reason; stop, line, destination, minutes; road, severity, distance | `evidence/part3_output.txt` (6 feeds, 142 arrivals); 18 development checks in `test_results.txt` | ✅ |
 | 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | `tests/test_rules.py` 26/26; `evidence/part4_rule_tests.txt`, `part4_output.txt` | ✅ |
-| 5 | JSON configuration file, read by the script | `config.json` | Configuration guide; TC-14 to TC-18 | 🟡 |
+| 5 | JSON configuration file, read by the script | `config.json` | `tests/test_config.py` 37/37; `evidence/part5_*` | ✅ |
 | 6 | Test: two leagues, valid team, invalid team, missing config | Two sites (TC-22); valid line (TC-01); invalid line/stop/road (TC-19 to TC-21); missing config (TC-14) | `test_results.txt` | 🟡 |
 | 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt` | 🟡 |
 | 7 | Log: script started, league selected, number processed, output file created, errors | Logging plan, "What each run logs" | `automation.log` extract in `evidence/` | 🟡 |
@@ -45,8 +45,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 
 | Deliverable | File | Status |
 |---|---|---|
-| Main automation script | `commute_monitor.py` (the brief's `football_monitor.py`) | ⬜ |
-| Configuration settings | `config.json` | ⬜ |
+| Main automation script | `commute_monitor.py` (the brief's `football_monitor.py`) | 🟡 (Parts 2–5 built) |
+| Configuration settings | `config.json` | ✅ |
 | Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ⬜ |
 | Execution log | `automation.log` | ⬜ |
 | Test results | `test_results.txt` | 🟡 (template ready) |
@@ -58,7 +58,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 |---|---|---|
 | Retrieve data from the API | TC-01, TC-25 | 🟡 |
 | Apply at least one business rule | `tests/test_rules.py` 26/26 (TC-03 to TC-10); `evidence/part4_output.txt` | ✅ |
-| Use a configuration file | TC-12, TC-14 to TC-18 | 🟡 |
+| Use a configuration file | `tests/test_config.py` 37/37 | ✅ |
 | Generate an output report | TC-01; `evidence/commute_report.txt` | 🟡 |
 | Record activity in a log file | TC-01, TC-14, TC-28; `evidence/` log extract | 🟡 |
 | Be tested and validated | `test_results.txt` | 🟡 |
@@ -73,7 +73,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Retrieve data from an API | Solution design; TC-01 | 🟡 |
 | Process JSON data | Data dictionary; `evidence/part3_output.txt`; TC-26 to come | 🟡 |
 | Apply business rules | Rules 1–5; `tests/test_rules.py` 26/26 | ✅ |
-| Use configuration files | Configuration guide | 🟡 |
+| Use configuration files | Configuration guide; `tests/test_config.py` | ✅ |
 | Test and validate automation | Test plan; `test_results.txt` | 🟡 |
 | Add logging and monitoring information | Logging and monitoring plan; dashboard Data health page | 🟡 |
 | Create workplace documentation | `docs/`, README | 🟡 |
@@ -83,9 +83,9 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Point | Where | Status |
 |---|---|---|
 | Configuration vs business logic | Configuration guide, first table | ✅ |
-| No hard-coded values (URL, thresholds, folders) | Every setting in the configuration guide | 🟡 |
+| No hard-coded values (URL, thresholds, folders) | Every setting in `config.json`; only retries and User-Agent stay in code (D-30) | ✅ |
 | Config file / user input / command-line: choose the right approach | Configuration guide, "Why a configuration file" | ✅ |
-| Command-line parameters (argparse) | Solution design "Command line"; TC-12, TC-13 | 🟡 |
+| Command-line parameters (argparse) | `--config`, `--every`, `--road-radius-km`, `--arrivals-window`; TC-12 | ✅ |
 | Use AI to design and review configuration | 06, Part 5 row | 🟡 |
 | Integrate Python output with Power Automate | Not in this scope (D-07); done in the TVmaze project; alerting is improvement I-02/I-03 | ✅ (by reference) |
 
@@ -99,7 +99,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Normal, unusual and invalid cases; boundary values | TC-10 (time boundaries), TC-17 (ranges), TC-19 to TC-22 | ✅ (planned) |
 | Break the automation (network, config, invalid values) | TC-14 to TC-17, TC-23, TC-27, TC-28 | 🟡 |
 | Validate output is correct, not just that it ran | TC-25 | 🟡 |
-| Validation of config values; try/except on API and file writing | NFR-01, NFR-02, NFR-08 | 🟡 |
+| Validation of config values; try/except on API and file writing | Config validation ✅ (Part 5); API errors ✅ (Part 3); file writing in Part 7 | 🟡 |
 | Record results: "If it isn't recorded, it didn't happen" | `test_results.txt` | 🟡 |
 | Use AI to design test cases; humans decide | 06, Part 6 row | 🟡 |
 

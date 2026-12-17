@@ -1,0 +1,10 @@
+> python commute_monitor.py --config bad_settings.json   (radius -1, retention 0, timezone "Nowhere")
+Stopped: bad_settings.json has 3 problems:
+   - road_radius_km must be more than 0 and up to 50 (it's -1)
+   - timezone must be a time zone name such as Europe/London (it's "Nowhere")
+   - retention_days must be at least 1 and up to 3650 (it's 0)
+exit code: 1
+
+> python commute_monitor.py --config no_such_config.json
+Stopped: config file not found: no_such_config.json
+exit code: 1
