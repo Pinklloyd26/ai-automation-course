@@ -49,7 +49,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Configuration settings | `config.json` | ✅ |
 | Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ✅ (`evidence/part7_commute_report.txt`) |
 | Execution log | `automation.log` | ✅ (`evidence/part7_automation_log.txt`) |
-| Test results | `test_results.txt` | ✅ (Part 6 run; TC-30 and NC-06 wait for the dashboard and another person) |
+| Test results | `test_results.txt` | ✅ (Part 6 run, plus the dashboard's TC-30, TC-38, TC-39; NC-06 waits for another person) |
 | Support documentation | `README.md` (plus this `docs/` folder) | ✅ |
 
 ## Workshop success criteria (EG_02 2.10.1)
@@ -61,7 +61,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Use a configuration file | `tests/test_config.py` 37/37 | ✅ |
 | Generate an output report | `evidence/part7_commute_report.txt`, `evidence/part7_output.txt`; TC-01, TC-29 in `tests/test_output.py` | ✅ |
 | Record activity in a log file | `evidence/part7_automation_log.txt`; `tests/test_output.py` 47/47 | ✅ |
-| Be tested and validated | `test_results.txt`; `tests/run_all.py` 125/125 | 🟡 (all run except TC-30, NC-06) |
+| Be tested and validated | `test_results.txt`; `tests/run_all.py` 173/173 (`evidence/dashboard_all_tests.txt`) | 🟡 (all run except NC-06) |
 | Include supporting documentation | README; `docs/` | ✅ |
 
 ## Workshop learning outcomes (EG_02 2.1.2)
@@ -74,8 +74,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Process JSON data | Data dictionary; `evidence/part3_output.txt`; TC-26, TC-33 | ✅ |
 | Apply business rules | Rules 1–5; `tests/test_rules.py` 26/26 | ✅ |
 | Use configuration files | Configuration guide; `tests/test_config.py` | ✅ |
-| Test and validate automation | Test plan; `test_results.txt` (Part 6 run) | 🟡 (TC-30, NC-06 wait for the dashboard) |
-| Add logging and monitoring information | Logging ✅ (Part 7, `evidence/part7_automation_log.txt`); `runs.csv` records every run's status ✅; dashboard Data health page to come | 🟡 |
+| Test and validate automation | Test plan; `test_results.txt` (Part 6 run, dashboard tests) | 🟡 (NC-06 waits for another person) |
+| Add logging and monitoring information | Logging ✅ (Part 7, `evidence/part7_automation_log.txt`); `runs.csv` records every run's status ✅; dashboard Data health page ✅ (`evidence/dashboard_screenshots/health.png`) | ✅ |
 | Create workplace documentation | `docs/`, README | ✅ |
 
 ## Module 6: Building flexible automations (DG_06)
@@ -110,7 +110,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Identify risks | [09_risk_assessment.md](09_risk_assessment.md) | ✅ |
 | Logging and audit trail | Logging and monitoring, "Audit trail" | ✅ (designed) |
 | Error logging | `evidence/part7_automation_log.txt` (TC-14 ERROR, TC-19 WARNING); `tests/test_output.py` (TC-23, TC-28, unexpected error with traceback) | ✅ |
-| Monitoring automation health | `runs.csv` status, calls and warnings per run ✅; dashboard Data health to come | 🟡 |
+| Monitoring automation health | `runs.csv` status, calls and warnings per run ✅; dashboard Data health page ✅ | ✅ |
 | Recognise when human oversight is needed | Risk assessment, "Human oversight" | ✅ |
 | Document assumptions and decisions | Scope (assumptions); [12_decision_log.md](12_decision_log.md) | ✅ |
 | Documentation: purpose, config, dependencies, inputs/outputs, known issues, support and ownership | README (a section for each); support and handover | ✅ |

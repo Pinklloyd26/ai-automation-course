@@ -6,7 +6,7 @@ buses and roads around HQ, applies the business rules, and shows the result, dis
 
 Each run writes:
   output/commute_report.txt        the position right now, in plain English
-  output/history/*.csv             five history files for the Power BI dashboard (kept retention_days)
+  output/history/*.csv             five history files for the dashboard (kept retention_days)
   automation.log                   what happened, with times (adds to the end each run)
 
 Built in the workshop's parts 2 to 8; the README explains how to run, configure and support it.
@@ -539,7 +539,7 @@ def period_of(moment, peak_windows):
 
 
 def describe_run(now, peak_windows):
-    """The tags every history row carries, so Power BI can slice by day, hour and period."""
+    """The tags every history row carries, so the dashboard can slice by day, hour and period."""
     return {
         "run_id": now.strftime("%Y%m%d-%H%M%S"),
         "started_local": now.strftime("%Y-%m-%dT%H:%M:%S"),
@@ -692,7 +692,7 @@ def failed_report(config, run, summary):
 
 
 # =====================================================================================
-# 7. Saving: the five history files for Power BI and the report (workshop Part 7).
+# 7. Saving: the five history files for the dashboard and the report (workshop Part 7).
 #    Columns and order are the data dictionary in docs/04_solution_design.md.
 # =====================================================================================
 
@@ -710,7 +710,7 @@ HISTORY_COLUMNS = {
                              "start_local", "end_local", "last_updated_local"],
 }
 
-# "utf-8-sig" is UTF-8 with a marker at the start. Power BI reads it as normal UTF-8, and it stops
+# "utf-8-sig" is UTF-8 with a marker at the start. The web dashboard reads it as normal UTF-8, and it stops
 # Excel showing characters such as "–" in TfL's reasons as garbage (D-32).
 CSV_ENCODING = "utf-8-sig"
 
@@ -737,7 +737,7 @@ def check_not_locked(path):
 
 
 def read_history(path, columns):
-    """The rows already in a history file. Its header must match, so Power BI never sees mixed columns."""
+    """The rows already in a history file. Its header must match, so the dashboard never sees mixed columns."""
     if not path.exists():
         return []
     with open(path, newline="", encoding=CSV_ENCODING) as file:

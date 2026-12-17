@@ -16,8 +16,8 @@ your help?" This is the runbook for that person.
 
 Every 15 minutes, `commute_monitor.py` asks TfL for the status of the lines, buses, operators and roads around
 Bighams HQ, plus the next arrivals at nearby stations and stops. It applies the rules in `config.json`, writes a
-plain-English report, adds the results to five history CSV files, and logs what it did. A Power BI dashboard reads
-the history.
+plain-English report, adds the results to five history CSV files, and logs what it did. A local web dashboard reads
+the history: `python dashboard/dashboard_server.py` opens it in the browser (Ctrl+C in its window stops it).
 
 ## Run it
 
@@ -63,7 +63,7 @@ To remove it, delete the task.
 | `<stop name> skipped: TfL doesn't recognise /StopPoint/<id>/Arrivals (404)` (WARNING) | Stop ID wrong or stop removed | Find the current stop ID |
 | `TfL busy (429)` (WARNING) | Rate limit | Usually clears by itself. If frequent, register a free TfL key (improvement plan) |
 | `Couldn't reach TfL` | No network, or TfL down | Check the internet; check TfL's status. Next run retries automatically |
-| `... is open in another program (Excel?)` | A history CSV is open in Excel | Close it. Power BI reading it is fine; Excel locks it. Nothing was changed, so just run again |
+| `... is open in another program (Excel?)` | A history CSV is open in Excel | Close it. The dashboard reading it is fine; Excel locks it. Nothing was changed, so just run again |
 | `... has different columns from the ones this script writes` | A history file from another version, or edited by hand | Move it out of `output/history`; a new one starts next run |
 | `couldn't create or write to the output_folder ...` | Bad `output_folder`, or no permission | Fix the path in config |
 | `Something unexpected went wrong. Details are in automation.log` | A bug | Read the traceback in the log; raise it with the owner |
@@ -80,7 +80,7 @@ The same list as the README's "Known limitations", which is the one to keep up t
 - Road status covers the whole road
 - No TfL key
 - Gaps when the PC is off
-- Power BI reads local files only
+- The dashboard runs on this PC only (127.0.0.1); others can't open it
 - Distances are from the postcode centre
 - Many runs close together hit TfL's rate limit. Runs are then partial; a run never makes more than 20 calls (D-37)
 - A config path typed in full appears in the log as typed, which can include the Windows user name (B9)

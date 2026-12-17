@@ -13,7 +13,7 @@ One shared Python environment (`.venv`), with a folder for each course task.
 | `02-automation-design/` | Afternoon task: spec an automation before building it         |
 | `03-weather-forecast/`  | Script: 7-day weather forecast for a location you type in      |
 | `04-tvmaze/`     | Web app: search any TV show on TVmaze for cast, ratings, episodes |
-| `05-commute-tracker/` | Workshop project: TfL commute monitor for Park Royal HQ (built and tested; Power BI dashboard to come) |
+| `05-commute-tracker/` | Workshop project: TfL commute monitor for Park Royal HQ (built and tested, with a local web dashboard and live map) |
 | `course-resources/` | QA course slides and exercise guides, one folder per live session. Kept on this machine only (git-ignored) |
 
 Each task folder has the same layout:

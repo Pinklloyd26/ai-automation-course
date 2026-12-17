@@ -24,7 +24,7 @@ staff, it falls short in these areas:
 | I-01 | **Host it on an always-on machine** (a server, Azure Function or Azure Automation) | No gaps in history; doesn't depend on one PC | Everyone using the dashboard | Medium |
 | I-02 | **Alert when it stops running**: Power Automate flow, triggered by the script (HTTP) or checking `runs.csv`, alerts if no run for 45 minutes or a run fails | Find problems before users do (DG_08) | Support team | Low (the HTTP pattern exists from the TVmaze project) |
 | I-03 | **Severe disruption alert** to a Teams channel during peaks | Staff hear about severe problems without opening the dashboard | HQ staff | Low |
-| I-04 | **Publish the dashboard** to the Power BI service, with history on SharePoint/OneDrive and scheduled refresh | Staff can open it from Teams or a browser | HQ staff, managers | Medium |
+| I-04 | **Publish the dashboard** for others: host the web dashboard (D-38) on an internal server with sign-in, or build the Power BI version for the Power BI service, with history on SharePoint/OneDrive | Staff can open it from Teams or a browser | HQ staff, managers | Medium |
 | I-05 | **Register a free TfL key** and keep it in `.env` | Higher rate limits, and TfL can contact the owner about changes | Support team | Low |
 | I-06 | **Rotating log** (`TimedRotatingFileHandler`, keep 30 days) | Stops the log growing without limit | Support team | Low |
 | I-07 | **Run the tests automatically** (pytest, on each change) | Catch regressions before deployment | Developers | Low |
@@ -33,6 +33,7 @@ staff, it falls short in these areas:
 | I-10 | **Facilities view**: weather and road closures for deliveries to HQ | Same data, another audience | Facilities, goods-in | Medium |
 | I-11 | **Staff user guide** (one page: what the dashboard shows, how to read it, that TfL is the source of truth) | Correct use; reduces misreading (R-05) | HQ staff | Low |
 | I-12 | **Other sites**: a config file per site | The design already supports it via `--config` | Other offices | Low |
+| I-13 | **Company map service** for the street map (D-40 uses OpenStreetMap's public tiles): Azure Maps under the company's account, if the dashboard is shared beyond one PC | A supported service with an agreement, instead of a volunteer-run one that may withdraw access | HQ staff | Low |
 
 **Recommended order:** I-06, I-05, I-01, I-02, I-08, I-04, I-11. That gets a reliable, supported, shareable
 service. Then the extras (I-03, I-09, I-10, I-12) as demand shows.

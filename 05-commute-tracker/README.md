@@ -1,12 +1,12 @@
 # 05 · Park Royal Commute Monitor
 
-> **Status: built, tested and documented** (workshop Parts 1–8, 17 December 2026). Still to do: the Power BI
-> dashboard, and the few tests that need it or another person (see [Testing](#testing)).
+> **Status: built, tested and documented** (workshop Parts 1–8, 17 December 2026), with a local web dashboard
+> and live map. Still to do: the demo-day run and the few checks that need another person (see [Testing](#testing)).
 
 Every 15 minutes, this automation checks how the journey to Bighams HQ (Park Royal, NW10 7AW) is running:
 tube, Overground, Elizabeth line, National Rail, buses and nearby roads. It uses Transport for London's
-(TfL's) free open data. Each run writes a plain-English report, adds to a history for a Power BI dashboard,
-and records what it did in a log.
+(TfL's) free open data. Each run writes a plain-English report, adds to a history that a local web dashboard
+shows in the browser (with a live map), and records what it did in a log.
 
 It's the workshop project for QA's *AI Assisted Scripting: Low-code Pathway* (Exercise Guide 2, section 2).
 It replaces the brief's football monitor with a commute monitor that meets the same outcomes: an API,
@@ -42,9 +42,17 @@ cd 05-commute-tracker
 python commute_monitor.py                  # one run
 python commute_monitor.py --every          # repeat every 15 minutes (run_every_minutes) until Ctrl+C
 python tests/run_all.py                    # check everything still works (no TfL calls)
+
+python dashboard/dashboard_server.py       # the dashboard: opens http://127.0.0.1:8765/ (Ctrl+C stops it)
 ```
 
 Leave about a minute between runs you start by hand: TfL limits back-to-back calls from users without a key.
+
+**The dashboard** runs in its own window while the monitor runs in another. It has six pages: Now, Live map,
+Lines, Buses and waits, Roads and Data health, and it picks up new runs by itself every minute. The first time,
+it spends about a minute fetching the shapes of the lines for the map from TfL, then reuses them for 30 days.
+Options: `--port 8800`, `--no-browser`, `--refresh-map` (fetch the map shapes again), `--config`. Details:
+[dashboard specification](docs/15_dashboard_specification.md).
 
 ### Command-line options
 
@@ -114,9 +122,9 @@ Requests carry only TfL's line, stop and road IDs and a generic User-Agent
 | `automation.log` | What each run did, with times: INFO, WARNING, ERROR | Grows; about 100 KB a day |
 
 `output/` and `automation.log` are created by the script and aren't stored in git. Every history row carries
-`run_id` (e.g. `20261217-104847`), which links the files in Power BI. The files are UTF-8 CSV with `true`/`false`
+`run_id` (e.g. `20261217-104847`), which links the files together. The files are UTF-8 CSV with `true`/`false`
 flags and ISO times; every column is in the
-[data dictionary](docs/04_solution_design.md#history-files-power-bi-data-model).
+[data dictionary](docs/04_solution_design.md#history-files-the-dashboards-data).
 
 Example report (17 December 2026, shortened; full copy in
 [evidence/part7_commute_report.txt](evidence/part7_commute_report.txt)):
@@ -205,7 +213,7 @@ once and check the log, then commit the change with a message saying why.
 | `requests` | as installed from the repo's `requirements.txt` | Calls TfL |
 | `tzdata` | as installed from `requirements.txt` | UK time zone data, which Windows doesn't include |
 | Internet access to `api.tfl.gov.uk` | | The data source: free, no key or account |
-| Power BI Desktop | current | The dashboard only |
+| A web browser | current | The dashboard only (it's served from this PC) |
 
 Everything else the script uses is part of Python's standard library.
 
@@ -244,7 +252,12 @@ Every message, with its fix: [support guide](docs/11_support_and_handover.md#com
 - **No TfL key:** fine at 16 calls every 15 minutes. Many runs close together hit TfL's limit; those runs are
   partial, and never go over 20 calls.
 - **Runs only while the PC is on and awake.** Gaps show in `runs.csv`.
-- **Power BI Desktop reads local files.** Sharing the dashboard needs SharePoint or OneDrive, or a gateway.
+- **The dashboard is for this PC only** (127.0.0.1). Sharing it is improvement I-04.
+- **The street map comes from OpenStreetMap** (D-40): the browser loads the pictures for the area on screen,
+  which shows OpenStreetMap that area (nothing about who's looking). Without internet the pictures are missing;
+  everything on top still works. The A40 and A406 have no shape in TfL's data, so their rating is shown in a box
+  on the map. The moving dots show a line is running; they aren't real trains or buses. Colours are from the
+  latest check (up to 15 minutes old).
 - **No alerts:** dashboard only, as agreed. Alerts are in the improvement plan.
 
 **Found in testing, worth knowing:**
@@ -254,20 +267,21 @@ Every message, with its fix: [support guide](docs/11_support_and_handover.md#com
 - `run_id` is to the second. Two runs in the same second would share one, which can't happen at 15-minute
   intervals.
 
-**Not yet done:** the Power BI dashboard ([specification](docs/15_dashboard_specification.md)).
+**Changed during the build:** the planned Power BI dashboard became a local web dashboard (D-38), and a live
+map was added (D-39). After Nick's review it gained a street map (D-40) and plainer pages (D-41).
 
 ## Testing
 
-**37 test cases and 6 non-functional checks**, each with its expected result written before it was run
+**39 test cases and 6 non-functional checks**, each with its expected result written before it was run
 ([test plan](docs/07_test_plan.md)). Every result, expected against actual: [test_results.txt](test_results.txt).
 
 | Result | Tests |
 |---|---|
-| Pass | 38 of 43, including the workshop's own table: API returned data, report created, filters worked, configuration loaded |
+| Pass | 42 of 45, including the workshop's own table: API returned data, report created, filters worked, configuration loaded; and the dashboard (TC-30, TC-38, TC-39, NC-05) |
 | Pass, with a check left for the owner | TC-25 (bus status against the TfL Go app; TfL's bus page was down at the time), TC-28 (a real Excel lock; it was simulated) |
-| Not yet possible | TC-30 and part of NC-05 (need the dashboard); NC-06 (needs someone else to follow these documents) |
+| Not yet possible | NC-06 (needs someone else to follow these documents) |
 
-**Repeatable tests:** `python tests/run_all.py` runs all 125 checks in a few seconds, with no TfL calls (known
+**Repeatable tests:** `python tests/run_all.py` runs all 173 checks in a few seconds, with no TfL calls (known
 data, a fake TfL and temporary folders). Run it after any change to the script or the config.
 
 Testing found 9 issues (B1–B9 in `test_results.txt`): 8 fixed, 1 noted. The most important: a line whose
@@ -297,6 +311,7 @@ Runbook, daily checks, the Task Scheduler setup and the handover checklist:
 ├── tests/                  repeatable tests; run_all.py runs them all
 ├── evidence/               reviewed copies of outputs, logs and test runs, by workshop part
 ├── docs/                   the design and support documents (below)
+├── dashboard/              the web dashboard: dashboard_server.py and web/ (the page)
 ├── automation.log          created by the script (not in git)
 └── output/                 created by the script (not in git): the report and history/
 ```
@@ -311,7 +326,7 @@ Runbook, daily checks, the Task Scheduler setup and the handover checklist:
 | 04 | [Solution design](docs/04_solution_design.md) | Data flow, API calls, rules in detail, file layouts, command line |
 | 05 | [Configuration guide](docs/05_configuration_guide.md) | Every setting and its validation |
 | 06 | [AI development plan](docs/06_ai_development_plan.md) | Workshop Part 2; how AI output is checked; record of AI use |
-| 07 | [Test plan](docs/07_test_plan.md) | 37 test cases with predicted results |
+| 07 | [Test plan](docs/07_test_plan.md) | 39 test cases with predicted results |
 | 08 | [Logging and monitoring](docs/08_logging_and_monitoring.md) | What's logged, monitoring, audit trail |
 | 09 | [Risk assessment](docs/09_risk_assessment.md) | Risks, human oversight, data protection, security, licensing |
 | 10 | [Implementation and rollback](docs/10_implementation_and_rollback.md) | Build phases, demo-day plan, backout |
@@ -319,6 +334,6 @@ Runbook, daily checks, the Task Scheduler setup and the handover checklist:
 | 12 | [Decision log](docs/12_decision_log.md) | Every decision and why |
 | 13 | [Improvement plan](docs/13_improvement_plan.md) | From demo to production: what, why, who benefits |
 | 14 | [Course requirements traceability](docs/14_course_requirements_traceability.md) | Every course requirement, where it's met, and the evidence |
-| 15 | [Dashboard specification](docs/15_dashboard_specification.md) | Power BI pages and measures |
+| 15 | [Dashboard specification](docs/15_dashboard_specification.md) | The web dashboard and live map: pages, measures, security |
 
 Powered by TfL Open Data.

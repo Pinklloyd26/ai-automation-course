@@ -13,9 +13,41 @@ Status: Part 6 run on 2026-12-17. 37 test cases and 6 non-functional checks (43 
   Issues found during Part 6: B6, B7, B8 fixed and re-tested; B9 noted.
   Nick's decisions (2026-12-17): B8 -> retry budget (D-37); NC-01 wording -> reworded (D-36).
 
+Update, 2026-12-17 (dashboard, D-38 and D-39): the Power BI dashboard was replaced by a local web
+  dashboard with a live map. TC-30 reworded for it; TC-38 and TC-39 added (39 test cases, 45 in all).
+  TC-30, TC-38, TC-39 and NC-05 now PASS. All 166 repeatable checks pass
+  (evidence/dashboard_all_tests.txt). Every page opened in Edge and looked at, with no script errors
+  (evidence/dashboard_screenshots/). Still NOT RUN: NC-06 (needs another person).
+
+Update, 2026-12-17 (Nick's review, D-40 and D-41): street map under the live map and Roads page;
+  Lines, Buses and waits and Roads redesigned in plain language; Now page tiles link to the detail.
+  TC-30 re-run with new checks for the new figures; TC-38 re-run with the map-picture rule. All 173
+  repeatable checks pass (evidence/dashboard_all_tests.txt). Every page opened again in Edge, light and
+  dark, no script errors; screenshots replaced.
+
+Update, 2026-12-17 (Nick's review, D-42: resource use): the live map was redrawn on every mouse movement
+  and its animations ran at 60 frames a second. Changed as D-42 describes. Measured in headless Edge
+  with the same scripted 25-second test before and after (10 s idle on the live map, then 10 s of
+  hovering, dragging and wheel zooming, then 5 s still). CPU is the total for all Edge processes;
+  100% = one processor core. Memory is all Edge processes.
+    Target (set when the work began, but written down here only afterwards): idle CPU well under half
+      of 49.7%; CPU while interacting clearly lower than 57.9%; memory at rest no higher; looks the same.
+    Actual:            idle CPU   interacting CPU   memory idle   memory interacting   page's own work
+      Before            49.7%        57.9%            540 MB        648 MB             17.4% while interacting
+      After              8.9%        19.2%            558 MB        878 MB              3.5% while interacting
+    PASS for CPU and look. Memory: about the same at rest; higher at the peak of zooming. A check
+      that redrew fully on every frame (like the old code) with the new code reached about 1,000 MB, so the
+      peak is the browser holding street-map pictures for each zoom level passed through (in Edge's
+      graphics process), not the new drawing code. It falls back once the map is still (about 700 MB 5 s
+      later). The old code may have shown less because it was busy enough to get through fewer zoom steps
+      in the same 10 s. Noted, not a failure.
+  All 173 repeatable checks still pass. Live map (still, mid-drag, mid-zoom, after zoom), Roads and Now
+  pages opened in Edge: they look as before; no script errors (only the browser's own favicon request
+  gets a 404). Still to do by Nick: try it in their own browser.
+
 Evidence key:
-  [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, run together by
-      tests/run_all.py -> evidence/part6_all_tests.txt
+  [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
+      run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt
   [L] live test against real TfL -> evidence/part6_live_tests.txt
   [M] manual check by a person
 
@@ -95,7 +127,11 @@ TC-28  History file locked [R]        "...is open in another program (Excel?)"; 
                                                                                   *Real Excel check: Nick, not yet run
 TC-29  Nothing to report [R]          "Good service on every watched line",       As expected                              PASS
                                       "no road works within 5 km"; exit 0
-TC-30  Power BI integration [M]       All 5 files load; relationships work        Dashboard not built yet                  NOT RUN
+TC-30  Dashboard figures [R][M]       Every page's figures match a hand count;    27 checks against known history: as      PASS
+       (reworded for D-38)            filters work; empty history ok; every page  expected. Real history: every page drew
+                                      draws with no script errors                 in Edge, no script errors. Fixed on
+                                                                                  sight: unreadable heatmap numbers, a
+                                                                                  road status drawn red not orange
 
 Added in Part 6 (gaps found by the AI test-design review, docs/07_test_plan.md):
 TC-31  Config saved with a BOM [R]    Loads normally                              Failed first with a false "invalid JSON" PASS
@@ -108,6 +144,13 @@ TC-36  --every -1 [R]                 Refused with a plain message; exit 1      
 TC-37  TfL busy for a long time [R]   No more than 20 calls a run (16 planned +   20 calls with TfL busy on every call;    PASS
        (added after B8, D-37)         4 retries); log says once when retries      failed (nothing answered), no traceback;
                                       are used up                                 busy for 6 calls: 20 calls, partial
+TC-38  Dashboard server safety [R]    127.0.0.1 only; strict policy; 403 other    As expected (10 checks; 9 before D-40)   PASS
+       (added for D-38)               Host; 404 other files; 405 not GET; no
+                                      inline code; only OSM map pictures from
+                                      outside (D-40)
+TC-39  Map shapes [R][L]              Fetched once and saved, reused, old kept    Fake TfL: as expected (10 checks). Live  PASS
+       (added for D-39)               if TfL offline, plain message if none       fetch: 26 lines, 470 stations, all 10
+                                                                                  watched stops placed, 71 s, 150 KB
 
 NC-01  No secrets or personal data    No personal data or secrets in outputs;     Requests: only line/stop/road IDs and    PASS
        [R][M]                         requests carry only TfL IDs (reworded,      the generic User-Agent ([R], 147 calls). note 3
@@ -125,8 +168,8 @@ NC-03  CSV format [R][M]              UTF-8, header, fixed order, ISO times,    
 NC-04  Dependencies [M]               Standard library, requests, tzdata only     argparse, csv, json, logging, math, os,  PASS
                                                                                   re, sys, time, datetime, pathlib,
                                                                                   zoneinfo (+tzdata), requests
-NC-05  Attribution [M]                "Powered by TfL Open Data" on the report    Report: yes. Dashboard: not built yet    PART
-                                      and every dashboard page
+NC-05  Attribution [M]                "Powered by TfL Open Data" on the report    Report: yes. Dashboard: the footer is on PASS
+                                      and every dashboard page                    every page (screenshots)
 NC-06  Supportable by someone else    Someone follows README and support guide    Needs another person (or Nick, using     NOT RUN
        [M]                            and finds the run in log and dashboard      only the documents)
 

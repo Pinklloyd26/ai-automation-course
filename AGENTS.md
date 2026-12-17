@@ -78,5 +78,5 @@ For each folder's contents, read its `README.md`.
 - Regenerate the TVmaze flow URL (it was pasted into a chat during setup), then update `.env`.
 - Browser checks for the Showfinder favourites and briefing buttons: Run 4 in `04-tvmaze/automation/test_log.md`.
 - 05-commute-tracker (built and tested, Parts 1–8): Nick to confirm the Part 2 review answers in his own words;
-  run the checks only he can do (TC-25 bus status, TC-28 real Excel lock, a real Ctrl+C for TC-13); build the
-  Power BI dashboard (TC-30); demo-day run; NC-06 handover test.
+  run the checks only he can do (TC-25 bus status, TC-28 real Excel lock, a real Ctrl+C for TC-13); look over
+  the web dashboard in his own browser; demo-day run; NC-06 handover test.

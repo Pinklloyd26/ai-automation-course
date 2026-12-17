@@ -1,0 +1,203 @@
+Dashboard redesign (D-40, D-41), 2026-12-17: python tests/run_all.py after the street map and the plain-language pages.
+The server's request lines (403/404/405) come from TC-38's safety checks; the server prints refused requests by design.
+
+
+===== test_rules.py =====
+PASS  TC-03  Good Service: not disrupted, not severe
+PASS  TC-03  Minor Delays: disrupted, not severe
+PASS  TC-04  Severe Delays: disrupted and severe
+PASS  TC-05  Part Closure + Minor Delays: overall status is Part Closure (most serious)
+PASS  TC-05  ...and all_statuses lists both
+PASS  TC-05  ...and the reason is the Part Closure's
+PASS  D-26  Only a planned status: Good Service now, marked planned
+PASS  D-26  Current Minor Delays + planned closure: disrupted, not severe, closure kept as planned
+PASS  D-26  No statuses at all: Good Service, nothing planned
+PASS  TC-06  Radius 5 km keeps 2.9, 4.9 and 5.0 km; drops 5.1 km
+PASS  TC-06  Radius 3 km keeps only 2.9 km
+PASS  TC-07  Active now: keeps 'no end date' and 'starts exactly now'; drops future and finished
+PASS  TC-08  Closure flag passes through
+PASS  TC-09  30-minute window keeps up to 1800 s exactly, drops 1801 s
+PASS  TC-09  Limit 3 keeps the soonest 3
+PASS  TC-09  Limit applies per stop, line and direction separately (4 groups, 1 each)
+PASS  TC-10  Thu 06:59 is off-peak
+PASS  TC-10  Thu 07:00 is AM peak
+PASS  TC-10  Thu 09:59 is AM peak
+PASS  TC-10  Thu 10:00 is off-peak
+PASS  TC-10  Thu 16:00 is PM peak
+PASS  TC-10  Thu 18:59 is PM peak
+PASS  TC-10  Thu 19:00 is off-peak
+PASS  TC-10  Sat 08:00 is weekend
+PASS  TC-10  Sun 17:00 is weekend
+PASS  TC-10  Run tags in summer: UTC is an hour behind UK time (BST)
+
+26/26 passed
+
+===== test_config.py =====
+PASS  TC-01  config.json passes every check
+PASS  TC-14  Missing file: exit 1 and 'config file not found'
+PASS  TC-14  ...and no traceback
+PASS  TC-15  Missing comma: exit 1, names the line and column
+PASS  TC-31  Valid config saved with a BOM: loads, same settings as the original
+PASS  TC-16  Deleted road_radius_km: named as missing
+PASS  TC-17  road_radius_km = -1: refused ('road_radius_km must be more than 0')
+PASS  TC-17  road_radius_km = 0: refused ('road_radius_km must be more than 0')
+PASS  TC-17  road_radius_km = 51: refused ('up to 50')
+PASS  TC-17  arrivals_window_minutes = 0: refused ('arrivals_window_minutes must be at least 1')
+PASS  TC-17  arrivals_per_direction = 'three': refused ('must be a whole number')
+PASS  TC-17  arrivals_per_direction = 2.5: refused ('must be a whole number')
+PASS  TC-17  retention_days = 0: refused ('retention_days must be at least 1')
+PASS  TC-17  timeout_seconds = true: refused ('timeout_seconds must be a number')
+PASS  TC-17  hq_location lat 0: refused ('hq_location must be in the UK')
+PASS  TC-17  hq_postcode 'HQ': refused ('hq_postcode must be a UK postcode')
+PASS  TC-17  api_root http://: refused ('api_root must be an https://')
+PASS  TC-17  rail_lines empty: refused ('rail_lines needs at least one value')
+PASS  TC-17  rail_lines as text: refused ('rail_lines must be a list')
+PASS  TC-17  station without a name: refused ('stations must be a list of')
+PASS  TC-17  good and severe overlap: refused ('can't share a status')
+PASS  TC-17  peak window backwards: refused ('start before end')
+PASS  TC-17  peak window bad time: refused ('two HH:MM times')
+PASS  TC-17  peak windows overlap: refused ('overlap')
+PASS  TC-17  timezone made up: refused ('timezone must be a time zone name')
+PASS  TC-17  run_every_minutes = 1: refused ('run_every_minutes must be at least 5')
+PASS  TC-17  report_file blank: refused ('report_file must not be blank')
+PASS  TC-17  Three problems at once: all three reported together
+PASS  TC-17  Through main(): exit 1, names the file used, no traceback
+PASS  TC-18  bus_routes empty: accepted (feed skipped at run time)
+PASS  TC-18  roads, rail_operators, stations, bus_stops empty: accepted
+PASS  TC-12  --road-radius-km 3 and --arrivals-window 10 override the config
+PASS  TC-12  ...and are checked like the file (--road-radius-km -1 refused)
+PASS  TC-12  No options: config values unchanged
+PASS  TC-13  --every with no number uses run_every_minutes (option value 0)
+PASS  TC-13  --every 5 gives 5
+PASS  TC-27  output_folder Z:\nowhere: exit 1, plain message
+PASS  --  Real config.json unchanged by these tests
+
+38/38 passed
+
+===== test_output.py =====
+PASS  TC-01  Normal run: exit 0
+PASS  TC-01  Report written, starting with the COMMUTE TO header
+PASS  TC-01  All 5 history files created, each with its header from the data dictionary
+PASS  TC-01  runs.csv: 1 row, status ok, 16 calls, 0 failed
+PASS  TC-01  runs.csv counts: 1 line disrupted, 1 road work nearby, 1 closing a road
+PASS  TC-01  line_status.csv: one row per line, route and operator (6 + 7 + 2 = 15)
+PASS  TC-01  road_disruptions.csv: only the nearby work (TIMS-NEAR), not the far one
+PASS  TC-01  Every row in every file carries this run's run_id
+PASS  TC-01  Log shows start -> config -> selection -> counts per feed -> files -> finished, in order
+PASS  TC-01  Log lines use the course format (date time - LEVEL - message)
+PASS  NC-03  Files start with the UTF-8 marker (utf-8-sig, D-32)
+PASS  NC-03  true/false columns are 'true' / 'false'
+PASS  NC-03  Non-English characters survive (the – in Central's reason)
+PASS  NC-03  Times are ISO local (2026-12-17T08:15:00 style), UTC ends in Z
+PASS  NC-03  Working fields (statuses, seconds_away) are not written
+PASS  TC-02  Second run: runs.csv has 2 rows
+PASS  TC-02  Every file gained the second run's rows
+PASS  TC-02  Header appears once in each file
+PASS  TC-02  No .tmp files left behind
+PASS  TC-11  Row 91 days old removed
+PASS  TC-11  Row 89 days old kept
+PASS  TC-11  Log reports 1 old row removed
+PASS  TC-28  line_status.csv locked: exit 1
+PASS  TC-28  Plain message naming the file
+PASS  TC-28  ERROR in the log
+PASS  TC-28  Every history file unchanged (not just the locked one)
+PASS  TC-28  Run recorded as failed in the log
+PASS  --  Wrong columns in road_status.csv: exit 1, plain message, no files changed
+PASS  TC-29  All good: exit 0
+PASS  TC-29  Report says good service on every watched line
+PASS  TC-29  Report says no road works within 5 km
+PASS  TC-24  One 429 then 200: run still ok (exit 0)
+PASS  TC-24  Retry logged as a WARNING
+PASS  TC-24  runs.csv counts the retry as a call (17)
+PASS  TC-24  429 three times on the first feed: that feed fails, run is partial (exit 2)
+PASS  TC-24  runs.csv records 'partial' and 1 failed call
+PASS  TC-37  Standard config plans 16 calls
+PASS  TC-37  TfL busy on every call: no more than 20 calls made (16 planned + 4 retries)
+PASS  TC-37  ...run recorded as failed (nothing answered), no traceback
+PASS  TC-37  ...log says once (not for every call) that the retries are used up
+PASS  TC-37  Busy for the first 6 calls: 4 retries used, then the budget stops retries; under 21 calls
+PASS  TC-23  No network: exit 1, no traceback
+PASS  TC-23  ERROR in log: couldn't reach TfL
+PASS  TC-23  Failed run still recorded in runs.csv (for monitoring)
+PASS  TC-23  Report replaced with a NO DATA notice, not left looking current
+PASS  TC-26  TfL drops fields: no crash, run partial (exit 2)
+PASS  TC-26  Skipped records counted in a WARNING
+PASS  TC-26  A line with no lineStatuses is skipped with a WARNING, not shown as Good Service (B7)
+PASS  TC-26  Other records still saved (14 of 15 lines)
+PASS  TC-32  TfL error 500 on bus routes: run partial (exit 2), other feeds saved
+PASS  TC-33  Reply that isn't JSON: that feed fails with a plain message, run partial (exit 2)
+PASS  TC-34  Timeout then success: retried, run ok (exit 0), WARNING logged
+PASS  TC-35  Empty (0-byte) history file: started afresh with its header, run ok
+PASS  TC-36  --every -1: refused with a plain message, exit 1, no TfL calls
+PASS  TC-14  Missing config file: ERROR in the log
+PASS  --  Bug: exit 1, one plain sentence on screen, no traceback on screen
+PASS  --  Bug: full traceback in the log (logging.exception)
+PASS  NC-01  None of the 268 requests carries the postcode, HQ location, name or company
+PASS  NC-01  User-Agent is the generic one
+PASS  --  Real config.json unchanged by these tests
+PASS  --  Real automation.log not written by these tests
+
+61/61 passed
+
+===== test_dashboard.py =====
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET / HTTP/1.1" 403 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET /config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET /.env HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET /dashboard_server.py HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET /../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "GET /web/app.js/../../config.json HTTP/1.1" 404 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "POST /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "PUT /api/dashboard HTTP/1.1" 405 -
+127.0.0.1 - - [17/Dec/2026 12:08:30] "DELETE /api/dashboard HTTP/1.1" 405 -
+PASS  TC-30  read_history reads all five files (with the UTF-8 marker) by name
+PASS  TC-30  A missing history folder reads as empty, not an error
+PASS  TC-30  Now: the latest run is shown (11:00), 60 minutes old, status partial
+PASS  TC-30  Now: counts 1 disrupted, 0 severe, 2 lines, 2 works, 1 closure
+PASS  TC-30  Now: problem lines first (Central before Bakerloo), with line id and reason
+PASS  TC-30  Now: works nearest first, with map position
+PASS  TC-30  Now: stops in config order (station first), with ids and expected times
+PASS  TC-30  Last 7 days: 2 runs; last 30 days: 3 runs
+PASS  TC-30  AM peak over 30 days: the 08:00 and 09:00 runs only
+PASS  TC-30  Unknown filter values fall back to last 7 days, all day
+PASS  TC-30  Lines (7 days): Central had problems in 1 of 2 checks, usually Minor Delays, last at 11:00
+PASS  TC-30  Lines: Bakerloo no problems; worst line listed first
+PASS  TC-30  Lines: problems by part of the day (AM peak 0 of 1, off-peak 1 of 1)
+PASS  TC-30  Blocks start at the first check, not 7 days back: 4 hours of history -> 16 blocks of 15 minutes
+PASS  TC-30  Central's strip: good at 08:00, Minor Delays at 11:00, nothing between
+PASS  TC-30  30 days (16 days of history): 8-hour blocks from 1 Dec 08:00, 49 of them
+PASS  TC-30  A block keeps its worst status: 1 Dec Suspended (severe); 17 Dec morning Minor Delays, 1 of 2 checks
+PASS  TC-30  Waits: stops in config order (station, then bus stop)
+PASS  TC-30  Waits: the 226 typical 5.0 min (soonest 3 then 7), shortest 3, longest 7, towards Golders Green
+PASS  TC-30  Waits by hour: 08:00 is 3.0; overall typical 4.0 (3, 7 and 2)
+PASS  TC-30  Roads: 2 works, current ones nearest first; TIMS-1 seen twice, since 08:00
+PASS  TC-30  Roads: direction from HQ in words (the test works are south of HQ)
+PASS  TC-30  Main roads: A40 not good in 1 of 2 checks, now Serious; strip good then serious
+PASS  TC-30  Health (30 days): 3 runs, 1 ok, 1 partial, 1 failed, most calls 20
+PASS  TC-30  Health: average run time 14.0 s; problem runs newest first
+PASS  TC-30  No history yet: the page data still builds (no latest run, no averages)
+PASS  TC-30  Whole dashboard turns into JSON
+PASS  TC-38  Server listens on 127.0.0.1 only (this computer)
+PASS  TC-38  GET / gives the page, with a strict Content Security Policy
+PASS  TC-38  GET /api/dashboard gives the figures for the chosen filters
+PASS  TC-38  Another site's address in the Host header is refused (403)
+PASS  TC-38  Other files can't be read: config.json, .env, the server's code, ../ (all 404)
+PASS  TC-38  Read-only: POST, PUT and DELETE are refused (405)
+PASS  TC-38  Page has no inline script or style (the CSP would block them anyway)
+PASS  TC-38  Data is shown as text: app.js never uses innerHTML or sets a style attribute
+PASS  TC-38  Only the street map comes from outside: the policy allows OpenStreetMap's tiles and nothing else (D-40)
+PASS  TC-38  The page and script name no other web address (only the tiles, the map credit link, the SVG namespace)
+PASS  TC-39  Watched lines fetched both ways; the rest of the network one way; 1 network list; 1 stop lookup
+PASS  TC-39  Watched and context lines are marked
+PASS  TC-39  Paths thinned (200 points over ~138 m -> about one per 15 m, ends kept); duplicate path dropped
+PASS  TC-39  Watched stops are placed: from the route, or looked up (rounded to 5 places)
+PASS  TC-39  Station names are shortened and bus stops kept off the station list
+PASS  TC-39  No saved shapes: fetched once, saved, and ready
+PASS  TC-39  Saved shapes under 30 days old are reused: no second fetch
+PASS  TC-39  GET /api/map says 'missing' before the shapes load (the page then waits)
+PASS  TC-39  Shapes over 30 days old and TfL offline: the old shapes are still used
+PASS  TC-39  No saved shapes and TfL offline: 'failed' with a plain message, no crash
+PASS  --  Real config.json unchanged by these tests
+
+48/48 passed
+
+ALL PASSED

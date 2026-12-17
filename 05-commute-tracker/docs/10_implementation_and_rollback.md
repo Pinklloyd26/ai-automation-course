@@ -12,11 +12,11 @@
 | 5 | Logging | As in the logging plan | Log checks pass (TC-01, TC-14, TC-28) | Part 7 |
 | 6 | Full testing | Every test case; `test_results.txt` | Exit criteria in the test plan met | Part 6 |
 | 7 | Demo day run | `--every 15` (or Task Scheduler) through the day | At least 6 hours of runs in `runs.csv` | — |
-| 8 | Dashboard | Power BI as specified | TC-30 passes | Extra |
+| 8 | Dashboard | Local web dashboard and live map as specified (D-38, D-39) | TC-30, TC-38, TC-39 pass | Extra |
 | 9 | Documentation and handover | README; evidence folder; traceability filled in | Every row in the traceability matrix has evidence | Part 8 |
 
-**Progress (2026-12-17):** phases 0–6 and 9 done (see `test_results.txt` and the traceability matrix).
-To do: phase 7 (demo-day run) and phase 8 (dashboard).
+**Progress (2026-12-17):** phases 0–6, 8 and 9 done (see `test_results.txt` and the traceability matrix).
+To do: phase 7 (demo-day run).
 
 Logging (Part 7) is built before full testing (Part 6) on purpose. The tests check the log, so it has to
 exist first. The workshop's order is kept for the documents.
@@ -27,7 +27,7 @@ exist first. The workshop's order is kept for the documents.
 |---|---|
 | Morning | Final TC-01. Start `python commute_monitor.py --every 15` in a terminal that stays open |
 | Through the day | Check the log tail and `runs.csv` at midday and mid-afternoon |
-| After the PM peak | Stop with Ctrl+C. Refresh Power BI; capture screenshots for `evidence/` |
+| After the PM peak | Stop with Ctrl+C. Capture dashboard screenshots for `evidence/` |
 
 **Why a loop, not Task Scheduler, for the demo:** one command, visible in a terminal, nothing to undo
 afterwards. Task Scheduler is the workplace approach. Its setup is documented in the support guide and

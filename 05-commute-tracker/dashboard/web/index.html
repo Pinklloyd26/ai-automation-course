@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commute dashboard · Park Royal</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1 id="title">Commute to HQ</h1>
+      <p id="subtitle" class="muted">Loading…</p>
+    </div>
+    <div class="top-right">
+      <div id="freshness" class="freshness" aria-live="polite"></div>
+      <button id="theme" class="ghost" type="button" title="Switch light / dark">◐ Theme</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Pages">
+    <a href="#now" data-page="now">Now</a>
+    <a href="#map" data-page="map">Live map</a>
+    <a href="#lines" data-page="lines">Lines</a>
+    <a href="#waits" data-page="waits">Buses and waits</a>
+    <a href="#roads" data-page="roads">Roads</a>
+    <a href="#health" data-page="health">Data health</a>
+  </nav>
+
+  <section id="filters" class="filters" aria-label="Filters">
+    <div class="segmented" id="range" role="group" aria-label="Date range">
+      <button type="button" data-value="today">Today</button>
+      <button type="button" data-value="7d">Last 7 days</button>
+      <button type="button" data-value="30d">Last 30 days</button>
+      <button type="button" data-value="all">All (90 days)</button>
+    </div>
+    <label class="select">Period
+      <select id="period">
+        <option value="all">All day</option>
+        <option value="AM peak">AM peak (07:00–10:00)</option>
+        <option value="PM peak">PM peak (16:00–19:00)</option>
+        <option value="off-peak">Off-peak</option>
+        <option value="weekend">Weekend</option>
+      </select>
+    </label>
+    <span id="filter-note" class="muted"></span>
+  </section>
+
+  <main id="page"></main>
+
+  <div id="tooltip" class="tooltip" role="status" hidden></div>
+
+  <footer class="foot">
+    Powered by TfL Open Data. Advisory only: check TfL before you travel.
+    <span class="muted"> · Updates every minute · Runs on this computer only.</span>
+  </footer>
+</body>
+</html>

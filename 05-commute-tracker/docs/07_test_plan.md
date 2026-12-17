@@ -12,7 +12,7 @@ expected result was written **before** running, as DG_07 asks ("predict what wil
 | Live | Run the script normally, or with a copy of the config whose output goes to a temporary folder | Yes |
 | Test data | Known records written inside the test files, e.g. a "Severe Delays" line (`tests/test_rules.py`) | No |
 | Fake TfL | Inside `tests/test_output.py`: a stand-in for `requests.get` that answers like TfL, or returns 429, 500, a non-JSON reply, a timeout or broken data (D-35). Simpler than the local test server first planned, and it tests the same code | No |
-| Manual | Steps done by hand (lock a file in Excel, open Power BI, compare with tfl.gov.uk) | Varies |
+| Manual | Steps done by hand (lock a file in Excel, open the dashboard, compare with tfl.gov.uk) | Varies |
 
 **Run every repeatable test with one command:** `python tests/run_all.py` (exit 0 = all passed). Run it after
 any change to the script or config.
@@ -26,7 +26,7 @@ a minute between live runs: TfL limits back-to-back calls without a key (issue B
 |---|---|---|
 | ☐ `config.json` exists and is valid | ☐ No errors reported | ☐ TfL returned data for every feed |
 | ☐ Lines, stops and roads are correct | ☐ Report created and readable | ☐ History files updated |
-| ☐ Radius and window are sensible | ☐ Report matches TfL's status page | ☐ Power BI refresh shows the new run |
+| ☐ Radius and window are sensible | ☐ Report matches TfL's status page | ☐ Dashboard shows the new run |
 | ☐ Output folder is writable | ☐ Log has a new entry | ☐ Scheduled run happened on time |
 
 ## Test cases
@@ -76,7 +76,7 @@ Requirement IDs are from [02_scope_and_requirements.md](02_scope_and_requirement
 | TC-27 | Invalid output location | `output_folder: "Z:\\nowhere"` | `Couldn't create the output folder Z:\nowhere`; ERROR; exit 1 | NFR-01 |
 | TC-28 | History file locked | Open `line_status.csv` in Excel, run | `line_status.csv is open in another program (Excel?). Close it and run again`; ERROR; exit 1; file unchanged | NFR-08 |
 | TC-29 | Nothing to report | Test data: all Good Service, no works | Report says "Good service on every watched line" and "no road works within 5 km"; exit 0 | FR-10 |
-| TC-30 | Power BI integration | Open the dashboard; refresh after a new run | All 5 files load; relationships on `run_id` work; slicers filter every page; the new run appears | FR-13 |
+| TC-30 | Dashboard figures (reworded for D-38; figures from D-41) | Known history in a temporary folder → `build_dashboard()`; then open every page in a browser | Every page's figures match a hand count (latest run, counts, problems per line and part of day, status blocks, typical/shortest/longest waits, works with direction, road ratings, run health); filters change them; empty history doesn't break it; every page draws with no script errors | FR-13 |
 
 ### Added in Part 6 (from the AI test-design review below)
 
@@ -91,6 +91,8 @@ Expected results written before running, like the rest.
 | TC-35 | Empty history file | Replace a history file with a 0-byte file | Started afresh with its header; run ok | NFR-07 |
 | TC-36 | Invalid repeat interval | `--every -1` | Refused with a plain message; exit 1; no TfL calls | NFR-01 |
 | TC-37 | TfL busy for a long time (added after B8) | Fake TfL returns 429 to every call, then to the first 6 | Never more than 20 calls a run (16 planned + 4 retries); log says once when retries are used up | NFR-06 |
+| TC-38 | Dashboard server safety (added for D-38) | Start the server; send requests with another Host, for other files, and with POST/PUT/DELETE; read the page's files | 127.0.0.1 only; strict Content Security Policy; 403 for another Host; 404 for `config.json`, `.env`, the code and `../`; 405 for anything but GET; no inline script or style; no `innerHTML`; nothing from the internet except OpenStreetMap's map pictures (D-40) | NFR-09, R-11 |
+| TC-39 | Map shapes (added for D-39) | Fake TfL; then no saved file, a recent file, an old file with TfL offline, no file with TfL offline | Watched lines fetched both ways, others once; shapes saved and reused under 30 days; old shapes still used if TfL is offline; plain "failed" message if there are none; never a crash | FR-13, R-03 |
 
 ## AI test-design review (Part 6, DG_07)
 

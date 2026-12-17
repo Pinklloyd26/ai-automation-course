@@ -51,12 +51,15 @@ The brief's football fields map across like this:
 
 ### Which platform?
 
-**Choice: Python plus Power BI.** Python does what it's strongest at: calling an API, processing JSON, applying
-rules, and writing files on a schedule. Power BI does the interactive dashboard, which is the owner's
-existing skill. Power Automate isn't needed: there are no alerts in this scope, though it's the obvious
+**Choice: Python, with a local web dashboard.** Python does what it's strongest at: calling an API, processing
+JSON, applying rules, and writing files on a schedule. A small Python web server on the PC shows the history
+as an interactive dashboard with a live map, which updates itself and can be tested automatically. Power Automate isn't needed: there are no alerts in this scope, though it's the obvious
 route for them later (see the improvement plan).
 
-**Who maintains it, and where does it run?** Nick Lloyd, on his PC, for the demo.
+*Changed during the build:* the first plan was a Power BI dashboard (D-03), the owner's existing skill. It
+became the local web dashboard (D-38), so nothing has to be built or refreshed by hand.
+
+**Who maintains it, and where does it run?** Nick Lloyd, on the owner's PC, for the demo.
 
 ## 3. Inputs
 
@@ -74,8 +77,8 @@ route for them later (see the improvement plan).
 | Output | Type | Format | Who uses it | What they do with it |
 |---|---|---|---|---|
 | `commute_report.txt` | Report | Plain text | Anyone checking now; the course | Read the current position |
-| `output/history/*.csv` (5 files) | Data | CSV | Power BI dashboard | Breakdowns and trends |
-| Power BI dashboard | Report | `.pbix` | Owner; course leader; future staff | See now and patterns |
+| `output/history/*.csv` (5 files) | Data | CSV | Web dashboard | Breakdowns and trends |
+| Web dashboard | Web page | `dashboard/` (served on 127.0.0.1:8765) | Owner; course leader; future staff | See now, the live map and patterns |
 | `automation.log` | Log | Text | Support | Check it ran; investigate failures |
 | `test_results.txt` | Evidence | Text | Course leader; CAB | See what was tested |
 

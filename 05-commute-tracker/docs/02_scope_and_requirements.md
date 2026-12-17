@@ -24,7 +24,7 @@
 - `config.json` for every setting, plus command-line options for one-off overrides
 - Output: a snapshot report, five history CSV files, a log file
 - Testing, with results recorded
-- A Power BI Desktop dashboard reading the history files
+- A local web dashboard reading the history files, with a live map (D-38, D-39; it replaced the planned Power BI dashboard)
 - Full documentation (this folder)
 
 ## Out of scope (for this demo)
@@ -32,7 +32,7 @@
 - Alerts (email, Teams). Listed in the improvement plan
 - Journeys for individual staff (needs home locations, which is personal data)
 - National Rail live departures (needs a separate key)
-- Running anywhere but the owner's PC; publishing the dashboard to the Power BI service
+- Running anywhere but the owner's PC; publishing the dashboard to other people
 - Running unattended long term (the demo needs to work today)
 
 ## Assumptions
@@ -42,7 +42,7 @@
 | A1 | The TfL Unified API stays free and needs no key at this volume (checked 2026-12-17) |
 | A2 | The postcode's centre point (51.534084, -0.268441) is close enough to the office for distances |
 | A3 | The PC stays on and awake during the demo day |
-| A4 | Python 3.11, the `requests` package and Power BI Desktop are available on the PC |
+| A4 | Python 3.11, the `requests` package and a web browser are available on the PC (Power BI Desktop no longer needed: D-38) |
 | A5 | Public transport data isn't commercially sensitive or personal |
 
 ## Constraints
@@ -74,7 +74,7 @@ refer to these.
 | FR-10 | Write a plain-English report of the current position | Must |
 | FR-11 | Read every setting from `config.json`. Allow `--config` and one-off overrides on the command line | Must |
 | FR-12 | Repeat every N minutes when asked (`--every`), for the demo day | Should |
-| FR-13 | Provide a Power BI dashboard reading the history files | Must |
+| FR-13 | Provide a dashboard reading the history files (a local web dashboard since D-38; first planned in Power BI) | Must |
 | FR-14 | Warn when an ID in the config doesn't exist at TfL (TfL silently drops unknown line IDs) | Must |
 
 ### Non-functional
@@ -87,7 +87,7 @@ refer to these.
 | NFR-04 | Log every run to `automation.log` in the course format (`%(asctime)s - %(levelname)s - %(message)s`) | Must |
 | NFR-05 | No secrets, keys or personal data in code, config, logs or output | Must |
 | NFR-06 | A run finishes in under 60 seconds, with no more than 20 TfL calls | Should |
-| NFR-07 | History files are UTF-8 CSV, with fixed column order and ISO 8601 times, ready for Power BI | Must |
+| NFR-07 | History files are UTF-8 CSV, with fixed column order and ISO 8601 times, ready for the web dashboard (and for Excel or Power BI if wanted later) | Must |
 | NFR-08 | If a history file is locked (e.g. open in Excel), stop with a clear message and don't corrupt the file | Must |
 | NFR-09 | Only the Python standard library plus `requests` | Should |
 | NFR-10 | Show "Powered by TfL Open Data" in the report and the dashboard | Must |

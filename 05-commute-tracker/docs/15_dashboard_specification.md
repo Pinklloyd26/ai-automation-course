@@ -1,63 +1,100 @@
-# Dashboard specification (Power BI)
+# Dashboard specification (local web dashboard)
 
-Built by Nick in Power BI Desktop from the five history files. File: `dashboard/commute_dashboard.pbix`.
+A small web page on the owner's PC that reads the five history files and shows them as six pages. It
+replaced the planned Power BI dashboard (D-38); the live map was added at the owner's request (D-39), with a
+street map underneath (D-40). The owner's review led to the pages being redesigned around plain questions (D-41).
 
-## Data model
+- **Server:** `dashboard/dashboard_server.py`: Python standard library plus `requests` (for the map shapes only).
+- **Page:** `dashboard/web/index.html`, `style.css`, `app.js`: plain HTML, CSS and JavaScript, no frameworks.
+- **Run it:** from `05-commute-tracker`, `python dashboard/dashboard_server.py`. It opens
+  `http://127.0.0.1:8765/` in the browser. Leave the monitor running (`--every 15`) in another window; the
+  page fetches fresh figures every minute.
 
-| Table | Source | Key |
-|---|---|---|
-| Runs | `output/history/runs.csv` | `run_id` (one row per run) |
-| LineStatus | `line_status.csv` | `run_id` → Runs (many to one) |
-| Arrivals | `arrivals.csv` | `run_id` → Runs |
-| RoadStatus | `road_status.csv` | `run_id` → Runs |
-| RoadDisruptions | `road_disruptions.csv` | `run_id` → Runs |
+## Data
 
-Load each file with **Get data → Text/CSV**, pointing at the files (or at the folder). Set the types:
-- `started_local`, `expected_local`, `start_local`, `end_local`: Date/Time
-- `date`: Date
-- `hour`, `minutes_away`, counts: Whole number
-- `distance_km`, `latitude`, `longitude`, `duration_seconds`: Decimal
-- `disrupted`, `severe`, `closes_road`: True/False
+| Source | Used for |
+|---|---|
+| `output/history/*.csv` (the five history files) | Every page. Read on each request; never changed |
+| The latest run in `runs.csv` and its rows | Now page and the live map's colours, warnings and departures |
+| `output/map_geometry.json` | The map's line shapes and stop positions. Fetched from TfL the first time (about 40 calls, spaced over about a minute), then reused for 30 days. `--refresh-map` fetches it again |
 
-Slicers on Runs (date, hour, period, day_of_week) filter every page through the relationships.
+The figures are worked out in Python (`build_dashboard()`), so they can be tested without a browser.
 
 ## Measures
 
-Described in plain terms. The DAX is written when the dashboard is built.
-
 | Measure | Definition |
 |---|---|
-| Runs | Count of runs |
-| Latest run | Most recent `started_local` |
-| Minutes since update | Now minus Latest run |
+| Latest check | Most recent `started_local`, and minutes since it |
 | % good service | Line rows where `disrupted` is false ÷ all line rows |
-| Disrupted line-runs | Count of line rows where `disrupted` is true |
-| Severe line-runs | Count where `severe` is true |
+| Disrupted / severe | Count of line rows where `disrupted` / `severe` is true |
+| Usual problem | The most common status when a line was disrupted |
 | Average wait (minutes) | Average of the soonest `minutes_away` per stop, line and direction per run |
-| Road works nearby | Distinct `disruption_id` count |
+| Road works nearby | Distinct `disruption_id`; first seen, last seen, times seen |
 | Closures nearby | Distinct `disruption_id` where `closes_road` is true |
-| Failed runs | Runs where `status` is "failed" |
+| Runs per hour | Count of runs per clock hour (4 expected) |
+| Problem runs | Runs whose `status` is `partial` or `failed` |
+
+## Filters
+
+Pages 3 to 6 share one row of filters at the top: **date range** (today, last 7 days, last 30 days, all
+90 days) and **period** (all day, AM peak, PM peak, off-peak, weekend). The choice is remembered in the
+browser. The Now page and the live map always show the latest run.
 
 ## Pages
 
-| Page | Visuals | Answers |
+| Page | Shows | Answers |
 |---|---|---|
-| **1. Now** | Card: Latest run and Minutes since update (red if over 30). Table: each line's status in the latest run, severe in red. Cards: disrupted lines, severe lines, works nearby, closures. Table: next departures per station and stop | Can I get in right now? |
-| **2. Lines** | Bar: % good service by line. Matrix heatmap: line × hour, coloured by % good service. Line chart: disrupted line-runs by hour. Slicers: mode, line, period | Which lines are least reliable, and when? |
-| **3. Buses and waits** | Matrix: stop × route, average wait. Line chart: average wait by hour. Slicers: stop, route | How long will I wait, and when is it worst? |
-| **4. Roads** | Map (latitude/longitude): works near HQ, sized by severity, closures highlighted. Table: works with dates and distance. Line chart: A40 / A406 status over the day | What's happening on the roads? |
-| **5. Data health** | Column chart: runs per hour (expected 4). Table: failed and partial runs with times. Card: Failed runs | Is the automation working? |
+| **1. Now** | Tiles: lines with problems, severe problems, road works within the radius, latest check. Each tile is a link to the detail ("Go to it →" scrolls to the severe line and highlights it). Problem lines with TfL's reason and "Show on the map →"; the rest as "running normally". Main roads and the nearest works. Next departures at every watched station and stop, counting down live | Can I get in right now? |
+| **2. Live map** | A street map (OpenStreetMap, D-40) of the wider area around HQ, with TfL's own line shapes on top: every rail line in grey for context; watched lines and bus routes coloured by their latest status, with moving dots (fast = good, slow = problems; a severe line flashes instead). Flashing pins at road works (red if the road is closed). Watched stations and stops with a warning badge if a line through them has problems; hover for the next departures. A box on the map gives the A40 and A406 ratings (TfL has no shape for them). Side panel: lines (click to zoom to one), what to show (bus routes, other lines, works, every station), National Rail, departures counting down live, and a key. Drag to move, scroll, double-click or +/− to zoom | What's happening around HQ, at a glance? |
+| **3. Lines** | A sentence: how many lines had problems, and which, "in 4 of 9 checks, usually Severe Delays". One strip per line: coloured blocks over time (good, problems, severe, no check), with the same summary in words beside it. A table: for each line with problems, how many checks found one in the AM peak, off-peak, PM peak and at weekends | Which lines let me down, and when? |
+| **4. Buses and waits** | A sentence: the typical wait across your stops. A card per stop: each service ("226 to Golders Green") with its typical wait, and a bar from the shortest to the longest wait seen. Column chart: typical wait by time of day | If I go to the stop now, how long will I wait? |
+| **5. Roads** | A sentence: how many works near HQ, and whether any close a road; the A40 and A406 ratings. A street map with the works numbered and the radius drawn, beside a numbered list: road and place, "2.9 km south of HQ", type, impact, end date (point at one to find it on the map, click to zoom). Strips for the A40 and A406 over time, explaining that TfL rates the whole road | Is anything on the roads near HQ going to slow me down? |
+| **6. Data health** | Tiles: runs, % fully ok, average run time, most calls in one run (of 20). Column chart: runs per hour against the expected 4. Table: every partial or failed run | Is the automation working? |
 
-Every page has a footer: **"Powered by TfL Open Data. Advisory only: check TfL before you travel."**
-(NFR-10, risk R-05.)
+Every page has the footer **"Powered by TfL Open Data. Advisory only: check TfL before you travel."**
+(NFR-10, risk R-05). The header on every page shows the latest check's time. It turns red with a warning
+when the check is over 30 minutes old: the monitor has probably stopped.
 
 ## Design rules
 
-- Colour carries meaning: green = good service, amber = disrupted, red = severe/closure. Every status is also
-  written in text, so meaning isn't carried by colour alone.
-- One question per page; slicers in the same place on every page.
-- "Last updated" visible on every page.
+- **Status is never colour alone.** Green, amber, orange and red always come with an icon (✓ ! ✕) and
+  TfL's own wording, e.g. "Minor Delays".
+- **One question per page.** Every chart has a hover tooltip and a "Show table" button with the same figures.
+- **Words first.** Each page opens with a sentence that answers its question, then the picture.
+- **Light and dark mode.** Follows Windows, with a button to switch. In dark mode the street map is inverted
+  and dimmed.
+- **The map's moving dots are decoration, not vehicles.** The key says so. Positions of real trains and
+  buses aren't part of this design.
+- **Street map (D-40).** OpenStreetMap's standard tiles, loaded by the browser from `tile.openstreetmap.org` (only
+  those on screen plus a narrow edge, so a short drag doesn't show gaps; the browser caches them), toned down so
+  the status colours stand out. The credit
+  "© OpenStreetMap contributors" is always shown on the map. Without internet the map pictures are missing but
+  everything drawn on top still works.
+- **Light on the computer (D-42).** While the map is dragged or zoomed, the picture already drawn is slid and
+  stretched as one piece, and the map is redrawn properly only when you stop. Each redraw draws only the parts
+  of lines near the window. The animations tick a few times a second, in a layer of their own, and pause while
+  the map moves. A "Moving dots and pulses" switch turns them off; the browser remembers the choice. The page
+  is rebuilt only when the figures change, not every minute.
+
+## Security (the same rules as the Showfinder app in 04-tvmaze)
+
+- Listens on `127.0.0.1` only, so other computers on the network can't open it.
+- Read-only: it answers GET only (other methods get 405) and serves only its three page files and two
+  data addresses (anything else gets 404, so `config.json` and other files can't be read).
+- Answers only requests addressed to itself (Host header check, 403 otherwise). This stops other websites
+  from using it through "DNS rebinding".
+- Strict Content Security Policy: only the page's own script and style, no inline code, and images only from
+  itself and OpenStreetMap's tile server. Everything from TfL is shown as text, never as HTML.
+- The server's only internet calls are the map-shape fetch: TfL IDs only, with the monitor's generic
+  User-Agent. The browser's only outside requests are the map pictures (D-40), which show OpenStreetMap the area
+  on screen; no names, emails or the postcode are sent.
 
 ## Tested by
 
-TC-30: all files load, the relationships work, slicers filter every page, and a new run appears after a refresh.
+- **TC-30** (dashboard figures, `tests/test_dashboard.py`): every page's figures from known history.
+  Checked in a browser: every page draws, with no script errors.
+- **TC-38** (server safety): local only, strict policy (outside images from OpenStreetMap only), Host check, no
+  other files, read-only, no inline code.
+- **TC-39** (map shapes): fetched once and saved, reused, refreshed after 30 days, and a plain message when
+  TfL can't be reached.
+- **NC-05:** the attribution footer is on every page.

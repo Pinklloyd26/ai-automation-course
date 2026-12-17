@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
-SUITES = ["test_rules.py", "test_config.py", "test_output.py"]   # business rules, settings, outputs and logging
+SUITES = ["test_rules.py", "test_config.py", "test_output.py",   # business rules, settings, outputs and logging
+          "test_dashboard.py"]                                      # the dashboard and its map (D-38, D-39)
 
 failed = []
 for suite in SUITES:

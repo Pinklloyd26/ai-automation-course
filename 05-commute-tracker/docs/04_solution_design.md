@@ -11,14 +11,15 @@
      │ 1 check config    │            JSON                └─────────────────────┘
      │ 2 fetch 6 feeds   │
      │ 3 apply rules     │──▶ output/commute_report.txt    (right now, plain English)
-     │ 4 save history    │──▶ output/history/*.csv  ──────▶ Power BI dashboard (.pbix)
+     │ 4 save history    │──▶ output/history/*.csv  ──────▶ web dashboard (D-38)
      │ 5 log             │──▶ automation.log
      └───────────────────┘
         ▲ run by: hand / --every 15 loop / Windows Task Scheduler
 ```
 
-One script, one config file, one API. No server, no database and no inbound connections. Power BI reads the
-CSV files directly.
+One script, one config file, one API, no database. The dashboard (D-38) is a separate, read-only web server on
+127.0.0.1 that reads the CSV files; nothing else on the network can connect to it. Its design is in the
+[dashboard specification](15_dashboard_specification.md).
 
 ## Project layout
 
@@ -32,7 +33,7 @@ CSV files directly.
 ├── docs/                   these documents
 ├── tests/                  repeatable tests: test data and a test runner
 ├── evidence/               reviewed copies of outputs for the course leader (report, log extract, screenshots)
-├── dashboard/              the Power BI file
+├── dashboard/              the web dashboard: dashboard_server.py and web/ (D-38)
 └── output/                 generated each run (git-ignored)
     ├── commute_report.txt
     └── history/
@@ -90,7 +91,7 @@ A scheduler or monitor can tell the three apart.
 | 4 | Arrivals | `timeToStation` ≤ `arrivals_window_minutes`. Keep the soonest `arrivals_per_direction` per stop, line and direction |
 | 5 | Period tag | Saturday or Sunday → `weekend`; otherwise inside an AM or PM peak window → `AM peak` / `PM peak`; otherwise `off-peak`. Window start is included, end excluded (07:00 is AM peak; 10:00 is off-peak) |
 
-## History files (Power BI data model)
+## History files (the dashboard's data)
 
 UTF-8 CSV (with a byte-order mark, so Excel shows it correctly: D-32) with a header row, comma-separated, and fixed column order. Times are local UK time in ISO 8601
 (`2026-12-17T08:15:00`), plus UTC in `runs.csv`. True/false columns use `true` / `false`. Every row has
@@ -103,7 +104,7 @@ UTF-8 CSV (with a byte-order mark, so Excel shows it correctly: D-32) with a hea
 | run_id | 20261217-081500 | Local start time, unique per run |
 | started_local | 2026-12-17T08:15:00 | |
 | started_utc | 2026-12-17T08:15:00Z | |
-| date | 2026-12-17 | For a date slicer |
+| date | 2026-12-17 | For the dashboard's date ranges |
 | day_of_week | Thursday | |
 | hour | 8 | 0–23 |
 | period | AM peak | Rule 5 |
@@ -183,7 +184,7 @@ original is untouched and the run stops with a clear message (NFR-08).
 
 **All or nothing (D-34):** all five files are checked for a lock first, then all five temporary files are
 written, and only then are they swapped in. So a locked file leaves *every* history file unchanged, and
-Power BI never sees one file updated without the others. If a file's header doesn't match these columns,
+the dashboard never sees one file updated without the others. If a file's header doesn't match these columns,
 the run stops rather than mix layouts.
 
 ## The report (`commute_report.txt`)
@@ -226,7 +227,7 @@ a config file for reusable settings, command-line options for scheduled runs and
 |---|---|---|
 | Python | 3.11 (repo `.venv`) | |
 | requests | as in `requirements.txt` | The course's HTTP library |
-| Power BI Desktop | current | Dashboard only |
+| A web browser | current | Dashboard only (Edge, Chrome or Firefox) |
 
 Standard library: `argparse`, `csv`, `json`, `logging`, `math`, `os`, `pathlib`, `time`, `datetime`, `zoneinfo`.
 
