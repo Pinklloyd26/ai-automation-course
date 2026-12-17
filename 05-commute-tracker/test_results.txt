@@ -71,3 +71,20 @@ D2  One unknown road ID makes the whole roads call fail (HTTP 404)  One typo wou
     feed  ->  Design: one call per road (D-15, TC-21)
 D3  TfL road status covers the whole road (A40 "Serious" from works miles away)  Misleading
     dashboard  ->  Design: filter disruptions by distance from HQ (rule 3)
+
+Found during the build:
+B1  Part 3 first live run: Willesden Junction timed out once, and because arrivals were one feed,
+    all 10 stations and stops were lost  Breaks NFR-03 (one failure shouldn't stop the rest)
+    ->  Each stop and road now fails on its own with a warning; timeouts retried (D-24). Re-run:
+    6/6 feeds, 142 arrivals
+B2  "Special Service" on route 228 and both National Rail operators is for planned future events
+    (e.g. a football match on 26 Dec), flagged isNow: false  Would show false disruption
+    ->  isNow extracted per status (D-25); rule to use it is set in Part 4
+
+PART 3 DEVELOPMENT CHECKS (2026-12-17, live TfL; previews of formal tests, re-run in Part 6)
+------------------------------------------------------------------------------------------
+18/18 passed: bad line, road and stop each skipped with a named warning while the rest still
+returned (previews TC-19 to TC-21); arrival and disruption fields match the data dictionary;
+nearest road work A4000 at 2.9 km; incomplete record skipped, not crashed (TC-26); isNow logic;
+UTC to UK time in winter and summer (BST); no network gives "Couldn't reach TfL" (TC-23).
+Full output of a normal run: evidence/part3_output.txt

@@ -4,6 +4,8 @@ openpyxl
 # Web / APIs
 requests
 python-dotenv
+# Time zones on Windows (zoneinfo needs it; 05-commute-tracker uses Europe/London)
+tzdata
 # Notebooks
 jupyter
 ipykernel
