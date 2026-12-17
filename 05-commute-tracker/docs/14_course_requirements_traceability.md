@@ -32,7 +32,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | 2 | Use AI to generate code that calls the API, gets JSON, shows basic information | AI development plan: starting prompt | `evidence/part2_starting_script.py` and `part2_starting_output.txt` (2026-12-17) | ✅ |
 | 2 | Explain the API URL, requests, the JSON, the generated code; suggest prompt improvements | Review table and 7 review findings in 06 | Answers drafted; **Nick to confirm in his own words** | 🟡 |
 | 3 | Extract the fields and display them readably (home, away, status, score) | Line, status, reason; stop, line, destination, minutes; road, severity, distance | `evidence/part3_output.txt` (6 feeds, 142 arrivals); 18 development checks in `test_results.txt` | ✅ |
-| 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | TC-03 to TC-11 | 🟡 |
+| 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | `tests/test_rules.py` 26/26; `evidence/part4_rule_tests.txt`, `part4_output.txt` | ✅ |
 | 5 | JSON configuration file, read by the script | `config.json` | Configuration guide; TC-14 to TC-18 | 🟡 |
 | 6 | Test: two leagues, valid team, invalid team, missing config | Two sites (TC-22); valid line (TC-01); invalid line/stop/road (TC-19 to TC-21); missing config (TC-14) | `test_results.txt` | 🟡 |
 | 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt` | 🟡 |
@@ -57,7 +57,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Criterion | Evidence | Status |
 |---|---|---|
 | Retrieve data from the API | TC-01, TC-25 | 🟡 |
-| Apply at least one business rule | TC-03 to TC-11 | 🟡 |
+| Apply at least one business rule | `tests/test_rules.py` 26/26 (TC-03 to TC-10); `evidence/part4_output.txt` | ✅ |
 | Use a configuration file | TC-12, TC-14 to TC-18 | 🟡 |
 | Generate an output report | TC-01; `evidence/commute_report.txt` | 🟡 |
 | Record activity in a log file | TC-01, TC-14, TC-28; `evidence/` log extract | 🟡 |
@@ -72,7 +72,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Use AI to generate and improve code | 06; record of AI use (generate: Part 2 done; improve: Parts 3–7) | 🟡 |
 | Retrieve data from an API | Solution design; TC-01 | 🟡 |
 | Process JSON data | Data dictionary; `evidence/part3_output.txt`; TC-26 to come | 🟡 |
-| Apply business rules | Rules 1–5; TC-03 to TC-11 | 🟡 |
+| Apply business rules | Rules 1–5; `tests/test_rules.py` 26/26 | ✅ |
 | Use configuration files | Configuration guide | 🟡 |
 | Test and validate automation | Test plan; `test_results.txt` | 🟡 |
 | Add logging and monitoring information | Logging and monitoring plan; dashboard Data health page | 🟡 |

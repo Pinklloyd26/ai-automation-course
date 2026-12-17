@@ -81,7 +81,8 @@ A scheduler or monitor can tell the three apart.
 |---|---|---|
 | 1 | Disrupted | A line's status isn't in `good_statuses` (default: "Good Service") |
 | 2 | Severe | A line's status is in `severe_statuses` |
-| 1–2 | Several statuses at once | TfL can list more than one status for a line (e.g. Part Closure *and* Minor Delays). The row records the **most serious**: severe first, then other disruption, then good. All of them go in `all_statuses` |
+| 1–2 | Several statuses at once | TfL can list more than one status for a line (e.g. Part Closure *and* Minor Delays). The row records the **most serious**: severe first, then other disruption, then good. All current ones go in `all_statuses` |
+| 1–2 | Planned statuses (D-26) | Only statuses that apply now (TfL's `isNow`) count towards rules 1 and 2. Planned ones (e.g. a closure for a future event) go in `planned_statuses`, with `planned = true`. A line with no current status is Good Service |
 | 3 | Nearby road works | Distance from `hq_location` to the disruption's `point`, measured as the crow flies, is ≤ `road_radius_km`; and start ≤ now ≤ end (no end date = ongoing). `closes_road` = TfL's `hasClosures` |
 | 4 | Arrivals | `timeToStation` ≤ `arrivals_window_minutes`. Keep the soonest `arrivals_per_direction` per stop, line and direction |
 | 5 | Period tag | Saturday or Sunday → `weekend`; otherwise inside an AM or PM peak window → `AM peak` / `PM peak`; otherwise `off-peak`. Window start is included, end excluded (07:00 is AM peak; 10:00 is off-peak) |
@@ -127,7 +128,9 @@ UTF-8 CSV with a header row, comma-separated, and fixed column order. Times are 
 | severity_code | 9 (TfL's code) |
 | disrupted | true |
 | severe | false |
-| reason | TfL's reason text (empty when Good Service) |
+| reason | TfL's reason text for the overall status (empty when Good Service) |
+| planned | true if TfL lists a status that doesn't apply now (D-26) |
+| planned_statuses | Those statuses, e.g. Special Service |
 
 ### arrivals.csv: one row per kept arrival per run
 

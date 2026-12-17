@@ -88,3 +88,17 @@ returned (previews TC-19 to TC-21); arrival and disruption fields match the data
 nearest road work A4000 at 2.9 km; incomplete record skipped, not crashed (TC-26); isNow logic;
 UTC to UK time in winter and summer (BST); no network gives "Couldn't reach TfL" (TC-23).
 Full output of a normal run: evidence/part3_output.txt
+
+PART 4 BUSINESS RULE CHECKS (2026-12-17, offline, known data: tests/test_rules.py)
+---------------------------------------------------------------------------------
+26/26 passed, exit 0. Output: evidence/part4_rule_tests.txt
+  TC-03 disrupted rule; TC-04 severe rule; TC-05 several statuses -> most serious, all listed;
+  D-26 planned statuses kept but not counted; TC-06 radius 5 km keeps 5.0 and drops 5.1, 3 km keeps
+  only 2.9; TC-07 active-now (future, finished, no end date, starting exactly now); TC-08 closure
+  flag; TC-09 window boundary (1800 s kept, 1801 s dropped) and per-direction limit;
+  TC-10 all period boundaries (06:59, 07:00, 09:59, 10:00, 16:00, 18:59, 19:00, Sat, Sun) and BST.
+  These are the formal test data versions of TC-03 to TC-10; the live parts of TC-06 and TC-09
+  are run in Part 6.
+Live run with rules applied: evidence/part4_output.txt (Central Minor Delays and the 226
+  diversion flagged; route 228 and both National Rail operators shown as planned; 7 road works
+  within 5 km, none closing a road). Part 3 checks re-run: 18/18, no regressions.

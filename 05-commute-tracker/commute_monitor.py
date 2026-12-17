@@ -4,8 +4,7 @@ Park Royal Commute Monitor: how is the journey to Bighams HQ running?
 Reads Transport for London's open data for the tube, Overground, Elizabeth line, National Rail,
 buses and roads around HQ, and turns it into tidy records.
 
-Build stage: workshop Part 3 (process the data). Still to come, as planned in docs/:
-  Part 4  business rules (disrupted / severe, nearby road works, arrivals window, peak tags)
+Build stage: workshop Part 4 (business rules). Still to come, as planned in docs/:
   Part 5  settings moved into config.json, with validation and command-line options
   Part 7  logging to automation.log, history files and the report
 The Part 2 starting script it grew from is in evidence/part2_starting_script.py.
@@ -53,6 +52,15 @@ BUS_STOPS = [
     {"id": "490004925C", "name": "Central Middlesex Hospital (C)"},
     {"id": "490004925A", "name": "Central Middlesex Hospital (A)"},
 ]
+
+# Business rules (docs/04_solution_design.md, "Business rules in detail")
+GOOD_STATUSES = ["Good Service"]                                       # rule 1
+SEVERE_STATUSES = ["Severe Delays", "Part Closure", "Planned Closure",
+                   "Suspended", "Part Suspended", "Service Closed"]    # rule 2
+ROAD_RADIUS_KM = 5                                                     # rule 3
+ARRIVALS_WINDOW_MINUTES = 30                                           # rule 4
+ARRIVALS_PER_DIRECTION = 3                                             # rule 4
+PEAK_WINDOWS = {"AM peak": ("07:00", "10:00"), "PM peak": ("16:00", "19:00")}   # rule 5
 
 
 class TflError(Exception):
@@ -241,6 +249,100 @@ def check_all_returned(records, wanted, label):
 
 
 # =====================================================================================
+# Business rules (workshop Part 4). Each takes "now" or its settings as arguments, so
+# tests can give it a known time or value and check the answer.
+# =====================================================================================
+
+def apply_line_rules(record):
+    """Rules 1 and 2: work out a line's overall status, and whether it's disrupted or severe.
+
+    Only statuses that apply now count (decision D-26). Planned ones, e.g. route 228's
+    "Special Service" for a match on 26 December, are kept in `planned_statuses` for the
+    dashboard but don't make the line disrupted. A line with nothing current is Good Service.
+    When several statuses apply at once, the most serious wins: severe, then other disruption,
+    then good. Every current status is still listed in `all_statuses`.
+    """
+    current = [status for status in record["statuses"] if status["is_now"]]
+    planned = [status for status in record["statuses"] if not status["is_now"]]
+
+    def seriousness(status):
+        if status["description"] in SEVERE_STATUSES:
+            return 0
+        if status["description"] not in GOOD_STATUSES:
+            return 1
+        return 2
+
+    if current:
+        worst = min(current, key=seriousness)     # min() keeps TfL's order when two are equally serious
+    else:
+        worst = {"severity_code": 10, "description": GOOD_STATUSES[0], "reason": ""}
+
+    record.update({
+        "status": worst["description"],
+        "all_statuses": "; ".join(status["description"] for status in current) or worst["description"],
+        "severity_code": worst["severity_code"],
+        "disrupted": worst["description"] not in GOOD_STATUSES,
+        "severe": worst["description"] in SEVERE_STATUSES,
+        "reason": worst["reason"],
+        "planned": bool(planned),
+        "planned_statuses": "; ".join(status["description"] for status in planned),
+    })
+    return record
+
+
+def nearby_road_works(records, now, radius_km=None):
+    """Rule 3: road works within the radius of HQ that are active now (no end date = ongoing).
+
+    `now` is a UK local time; TfL's start and end have already been converted to UK local
+    time in the same format, so they compare directly.
+    """
+    radius_km = ROAD_RADIUS_KM if radius_km is None else radius_km
+    now_text = now.strftime("%Y-%m-%dT%H:%M:%S")
+    return sorted((record for record in records
+                   if record["distance_km"] <= radius_km
+                   and (not record["start_local"] or record["start_local"] <= now_text)
+                   and (not record["end_local"] or now_text <= record["end_local"])),
+                  key=lambda record: record["distance_km"])
+
+
+def arrivals_to_keep(records, window_minutes=None, per_direction=None):
+    """Rule 4: only arrivals due within the window, and only the soonest few per stop, line and direction."""
+    window_minutes = ARRIVALS_WINDOW_MINUTES if window_minutes is None else window_minutes
+    per_direction = ARRIVALS_PER_DIRECTION if per_direction is None else per_direction
+    kept, counts = [], {}
+    for record in sorted(records, key=lambda record: record["seconds_away"]):
+        group = (record["stop_id"], record["line_name"], record["direction"])
+        if record["seconds_away"] <= window_minutes * 60 and counts.get(group, 0) < per_direction:
+            counts[group] = counts.get(group, 0) + 1
+            kept.append(record)
+    return kept
+
+
+def period_of(moment):
+    """Rule 5: 'weekend', a peak name from PEAK_WINDOWS, or 'off-peak'. Start included, end excluded."""
+    if moment.weekday() >= 5:                     # Saturday is 5, Sunday is 6
+        return "weekend"
+    clock = moment.strftime("%H:%M")
+    for name, (start, end) in PEAK_WINDOWS.items():
+        if start <= clock < end:
+            return name
+    return "off-peak"
+
+
+def describe_run(now):
+    """The tags every history row carries, so Power BI can slice by day, hour and period."""
+    return {
+        "run_id": now.strftime("%Y%m%d-%H%M%S"),
+        "started_local": now.strftime("%Y-%m-%dT%H:%M:%S"),
+        "started_utc": now.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "date": now.strftime("%Y-%m-%d"),
+        "day_of_week": now.strftime("%A"),
+        "hour": now.hour,
+        "period": period_of(now),
+    }
+
+
+# =====================================================================================
 # The six feeds
 # =====================================================================================
 
@@ -304,50 +406,61 @@ FEEDS = [
 
 
 # =====================================================================================
-# Showing the results
+# Showing the results (disruption first). Written to commute_report.txt from Part 7.
 # =====================================================================================
 
-def show_lines(title, records):
-    print(f"\n{title}")
-    for record in records:
-        print(f"   {record['line_name']:<24} {record['all_statuses']}")
-        for status in record["statuses"]:
-            if status["reason"]:
-                when = "" if status["is_now"] else "[not now] "
-                print(f"      {when}{status['reason'][:100]}")
+def show_results(run, lines, road_status, works, works_in_london, arrivals):
+    print(f"\nCOMMUTE TO BIGHAMS HQ (NW10 7AW): {run['day_of_week'][:3]} {run['started_local'][8:10]}"
+          f" {datetime.fromisoformat(run['started_local']):%b %Y, %H:%M} ({run['period']})")
 
+    disrupted = [line for line in lines if line["disrupted"]]
+    print("\nDISRUPTION")
+    for line in sorted(disrupted, key=lambda line: not line["severe"]):
+        label = "SEVERE: " if line["severe"] else ""
+        print(f"   {label}{line['line_name']} ({line['mode']}): {line['status']}")
+        if line["reason"]:
+            print(f"      {line['reason'][:110]}")
+    if not disrupted:
+        print("   Good service on every watched line, route and operator")
+    closures = [work for work in works if work["closes_road"]]
+    print(f"   Roads: {len(works)} works within {ROAD_RADIUS_KM} km of HQ "
+          f"(of {works_in_london} across London), {len(closures)} closing a road")
+    for work in works[:5]:
+        closure = ", CLOSES THE ROAD" if work["closes_road"] else ""
+        print(f"      {work['distance_km']:.1f} km  {work['road']}: {work['severity']} {work['category'].lower()}{closure}")
 
-def show_results(results):
-    """A readable summary of everything fetched. The proper report comes with Part 7."""
-    for title in ("Rail lines", "Bus routes", "National Rail"):
-        if title in results:
-            show_lines(title.upper(), results[title])
+    print("\nGOOD SERVICE")
+    for mode_label, modes in (("Rail", ("tube", "overground", "elizabeth-line")), ("Buses", ("bus",)),
+                              ("National Rail", ("national-rail",))):
+        names = [line["line_name"] for line in lines if line["mode"] in modes and not line["disrupted"]]
+        if names:
+            print(f"   {mode_label}: {', '.join(names)}")
 
-    if "Road status" in results:
-        print("\nROADS")
-        for record in results["Road status"]:
-            print(f"   {record['road_name']:<24} {record['status_description']}")
+    planned = [line for line in lines if line["planned"]]
+    if planned:
+        print("\nPLANNED (not affecting services now)")
+        for line in planned:
+            print(f"   {line['line_name']}: {line['planned_statuses']}")
 
-    if "Road disruptions" in results:
-        works = sorted(results["Road disruptions"], key=lambda record: record["distance_km"])
-        print(f"\nROAD DISRUPTIONS: {len(works)} across London. Nearest 5 to HQ:")
-        for record in works[:5]:
-            closure = " (closes the road)" if record["closes_road"] else ""
-            print(f"   {record['distance_km']:>5.1f} km  {record['severity']:<9} {record['category']}{closure}: "
-                  f"{record['location'][:60]}")
+    if road_status:
+        print("\nWHOLE-ROAD STATUS (covers the full length of each road, not just near HQ)")
+        for road in road_status:
+            print(f"   {road['road_name']}: {road['status_description']}")
 
-    if "Arrivals" in results:
-        arrivals = results["Arrivals"]
-        print(f"\nARRIVALS: {len(arrivals)} due. Next 3 at each station and stop:")
-        for stop in STATIONS + BUS_STOPS:
-            due = sorted((a for a in arrivals if a["stop_id"] == stop["id"]), key=lambda a: a["seconds_away"])
-            listed = ", ".join(f"{a['line_name']} to {a['destination']} {a['minutes_away']} min" for a in due[:3])
-            print(f"   {stop['name']:<32} {listed or 'nothing due'}")
+    print(f"\nNEXT DEPARTURES (next {ARRIVALS_WINDOW_MINUTES} minutes, up to {ARRIVALS_PER_DIRECTION} per line and direction)")
+    for stop in STATIONS + BUS_STOPS:
+        due = [arrival for arrival in arrivals if arrival["stop_id"] == stop["id"]]
+        listed = ", ".join(f"{a['line_name']} to {a['destination']} {a['minutes_away']} min" for a in due[:4])
+        more = f" (+{len(due) - 4} more)" if len(due) > 4 else ""
+        print(f"   {stop['name']:<32} {listed or 'nothing due'}{more}")
 
 
 def main():
     started = time.monotonic()
-    print(f"Checking TfL for the journey to Bighams HQ ({datetime.now(LOCAL_TIME):%a %d %b %Y, %H:%M})")
+    now = datetime.now(LOCAL_TIME)
+    run = describe_run(now)
+    print(f"Checking TfL for the journey to Bighams HQ (run {run['run_id']})")
+
     results, failed = {}, []
     for name, fetch in FEEDS:
         try:
@@ -355,7 +468,15 @@ def main():
         except TflError as error:
             failed.append(name)
             print(f"   {name}: {error}. Carrying on with the other feeds")
-    show_results(results)
+
+    # Apply the business rules (Part 4)
+    lines = [apply_line_rules(line)
+             for name in ("Rail lines", "Bus routes", "National Rail") for line in results.get(name, [])]
+    works_in_london = results.get("Road disruptions", [])
+    works = nearby_road_works(works_in_london, now)
+    arrivals = arrivals_to_keep(results.get("Arrivals", []))
+
+    show_results(run, lines, results.get("Road status", []), works, len(works_in_london), arrivals)
     print(f"\n{len(FEEDS) - len(failed)} of {len(FEEDS)} feeds fetched, {len(warnings)} warnings, "
           f"{time.monotonic() - started:.1f} s. Powered by TfL Open Data.")
 

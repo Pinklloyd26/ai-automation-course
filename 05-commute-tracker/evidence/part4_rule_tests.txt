@@ -1,0 +1,28 @@
+PASS  TC-03  Good Service: not disrupted, not severe
+PASS  TC-03  Minor Delays: disrupted, not severe
+PASS  TC-04  Severe Delays: disrupted and severe
+PASS  TC-05  Part Closure + Minor Delays: overall status is Part Closure (most serious)
+PASS  TC-05  ...and all_statuses lists both
+PASS  TC-05  ...and the reason is the Part Closure's
+PASS  D-26  Only a planned status: Good Service now, marked planned
+PASS  D-26  Current Minor Delays + planned closure: disrupted, not severe, closure kept as planned
+PASS  D-26  No statuses at all: Good Service, nothing planned
+PASS  TC-06  Radius 5 km keeps 2.9, 4.9 and 5.0 km; drops 5.1 km
+PASS  TC-06  Radius 3 km keeps only 2.9 km
+PASS  TC-07  Active now: keeps 'no end date' and 'starts exactly now'; drops future and finished
+PASS  TC-08  Closure flag passes through
+PASS  TC-09  30-minute window keeps up to 1800 s exactly, drops 1801 s
+PASS  TC-09  Limit 3 keeps the soonest 3
+PASS  TC-09  Limit applies per stop, line and direction separately (4 groups, 1 each)
+PASS  TC-10  Thu 06:59 is off-peak
+PASS  TC-10  Thu 07:00 is AM peak
+PASS  TC-10  Thu 09:59 is AM peak
+PASS  TC-10  Thu 10:00 is off-peak
+PASS  TC-10  Thu 16:00 is PM peak
+PASS  TC-10  Thu 18:59 is PM peak
+PASS  TC-10  Thu 19:00 is off-peak
+PASS  TC-10  Sat 08:00 is weekend
+PASS  TC-10  Sun 17:00 is weekend
+PASS  TC-10  Run tags in summer: UTC is an hour behind UK time (BST)
+
+26/26 passed
