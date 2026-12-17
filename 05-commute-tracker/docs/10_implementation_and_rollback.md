@@ -15,6 +15,9 @@
 | 8 | Dashboard | Power BI as specified | TC-30 passes | Extra |
 | 9 | Documentation and handover | README; evidence folder; traceability filled in | Every row in the traceability matrix has evidence | Part 8 |
 
+**Progress (2026-12-17):** phases 0–6 and 9 done (see `test_results.txt` and the traceability matrix).
+To do: phase 7 (demo-day run) and phase 8 (dashboard).
+
 Logging (Part 7) is built before full testing (Part 6) on purpose. The tests check the log, so it has to
 exist first. The workshop's order is kept for the documents.
 

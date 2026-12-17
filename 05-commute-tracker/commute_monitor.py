@@ -9,7 +9,7 @@ Each run writes:
   output/history/*.csv             five history files for the Power BI dashboard (kept retention_days)
   automation.log                   what happened, with times (adds to the end each run)
 
-Build stage: workshop Part 7 (logging) done; Part 6 (full testing) next, as planned in docs/.
+Built in the workshop's parts 2 to 8; the README explains how to run, configure and support it.
 The Part 2 starting script it grew from is in evidence/part2_starting_script.py.
 
 Run it from this folder:

@@ -211,7 +211,7 @@ Run: ok, 16 calls, 4.2 s. Powered by TfL Open Data.
 
 | Option | Purpose | Example |
 |---|---|---|
-| `--config PATH` | Use a different settings file (tests, other sites) | `--config tests/config.test.json` |
+| `--config PATH` | Use a different settings file (tests, other sites) | `--config other_site.json` |
 | `--every MINUTES` | Repeat every N minutes until Ctrl+C (demo day) | `--every 15` |
 | `--road-radius-km N` | Override the radius for one run | `--road-radius-km 3` |
 | `--arrivals-window N` | Override the arrivals window for one run | `--arrivals-window 10` |

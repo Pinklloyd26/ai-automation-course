@@ -26,7 +26,7 @@ For each folder's contents, read its `README.md`.
 - **No real side effects in tests.** Never call the real Power Automate flow while testing (use `--no-flow`
   or a fake local flow). Ask Nick before any real send: it emails him.
 - **No automatic calendar events**, ever. Emails offer buttons; the reader chooses.
-- **Real config files are Nick's.** Tests use a copy (e.g. `--config tests/config.test.json`), never the
+- **Real config files are Nick's.** Tests use a copy in a temporary folder (e.g. `--config <temp>/config.json`), never the
   real `config.json`. Changes Nick makes through an app (e.g. Showfinder favourites) are real; keep them.
 - **Course PDFs** (`course-resources/`, git-ignored): read for reference only. Never commit, publish or copy
   their content out.
@@ -77,4 +77,6 @@ For each folder's contents, read its `README.md`.
 
 - Regenerate the TVmaze flow URL (it was pasted into a chat during setup), then update `.env`.
 - Browser checks for the Showfinder favourites and briefing buttons: Run 4 in `04-tvmaze/automation/test_log.md`.
-- 05-commute-tracker: design awaiting Nick's review before the build (workshop Part 2).
+- 05-commute-tracker (built and tested, Parts 1–8): Nick to confirm the Part 2 review answers in his own words;
+  run the checks only he can do (TC-25 bus status, TC-28 real Excel lock, a real Ctrl+C for TC-13); build the
+  Power BI dashboard (TC-30); demo-day run; NC-06 handover test.

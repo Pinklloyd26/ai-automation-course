@@ -38,8 +38,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 | 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt`: all four PASS | ✅ |
 | 7 | Log: script started, league selected, number processed, output file created, errors | Logging plan, "What each run logs" | `evidence/part7_automation_log.txt` | ✅ |
 | 7 | Create `automation.log` | As above | As above | ✅ |
-| 8 | Use AI to help with documentation | AI development plan | Record of AI use | 🟡 |
-| 8 | README: purpose, configuration settings, dependencies, inputs, outputs, known limitations | [../README.md](../README.md) | README | 🟡 |
+| 8 | Use AI to help with documentation | AI drafted the README; every claim checked against the code, config and evidence | Record of AI use (06, Part 8 row); `evidence/part8_readme_review.txt` (105 checks) | ✅ |
+| 8 | README: purpose, configuration settings, dependencies, inputs, outputs, known limitations | [../README.md](../README.md): a section for each, plus quick start, errors, testing, support and ownership | README | ✅ |
 
 ## Final deliverables (EG_02 2.10)
 
@@ -50,7 +50,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ✅ (`evidence/part7_commute_report.txt`) |
 | Execution log | `automation.log` | ✅ (`evidence/part7_automation_log.txt`) |
 | Test results | `test_results.txt` | ✅ (Part 6 run; TC-30 and NC-06 wait for the dashboard and another person) |
-| Support documentation | `README.md` (plus this `docs/` folder) | 🟡 |
+| Support documentation | `README.md` (plus this `docs/` folder) | ✅ |
 
 ## Workshop success criteria (EG_02 2.10.1)
 
@@ -62,7 +62,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Generate an output report | `evidence/part7_commute_report.txt`, `evidence/part7_output.txt`; TC-01, TC-29 in `tests/test_output.py` | ✅ |
 | Record activity in a log file | `evidence/part7_automation_log.txt`; `tests/test_output.py` 47/47 | ✅ |
 | Be tested and validated | `test_results.txt`; `tests/run_all.py` 125/125 | 🟡 (all run except TC-30, NC-06) |
-| Include supporting documentation | README; `docs/` | 🟡 |
+| Include supporting documentation | README; `docs/` | ✅ |
 
 ## Workshop learning outcomes (EG_02 2.1.2)
 
@@ -76,7 +76,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Use configuration files | Configuration guide; `tests/test_config.py` | ✅ |
 | Test and validate automation | Test plan; `test_results.txt` (Part 6 run) | 🟡 (TC-30, NC-06 wait for the dashboard) |
 | Add logging and monitoring information | Logging ✅ (Part 7, `evidence/part7_automation_log.txt`); `runs.csv` records every run's status ✅; dashboard Data health page to come | 🟡 |
-| Create workplace documentation | `docs/`, README | 🟡 |
+| Create workplace documentation | `docs/`, README | ✅ |
 
 ## Module 6: Building flexible automations (DG_06)
 
@@ -113,7 +113,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Monitoring automation health | `runs.csv` status, calls and warnings per run ✅; dashboard Data health to come | 🟡 |
 | Recognise when human oversight is needed | Risk assessment, "Human oversight" | ✅ |
 | Document assumptions and decisions | Scope (assumptions); [12_decision_log.md](12_decision_log.md) | ✅ |
-| Documentation: purpose, config, dependencies, inputs/outputs, known issues, support and ownership | README; support and handover | 🟡 |
+| Documentation: purpose, config, dependencies, inputs/outputs, known issues, support and ownership | README (a section for each); support and handover | ✅ |
 | Using AI to review logs (sensitive data removed first) | Logging and monitoring, last section | ✅ (designed) |
 | Improvement plan: what, why, who benefits | [13_improvement_plan.md](13_improvement_plan.md) | ✅ |
 | "Could someone else support it?" | Support and handover; handover checklist | ✅ (designed) |
@@ -123,5 +123,5 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Deliverable | Where | Status |
 |---|---|---|
 | Log file | `automation.log` (git-ignored); reviewed copy `evidence/part7_automation_log.txt` | ✅ |
-| README document | README | 🟡 |
+| README document | [../README.md](../README.md) | ✅ |
 | Evidence that an error was logged successfully | `evidence/part7_automation_log.txt` (TC-14 ERROR, TC-19 WARNING); TC-23 and TC-28 in `evidence/part7_output_tests.txt` | ✅ |
