@@ -1043,7 +1043,7 @@ function dayName(iso) {
 /** "2026-12-17T20:06:00" -> "8pm", "07:40" -> "7:40am": how people say a time. */
 function clockWords(iso) {
   const [h, m] = [Number(iso.slice(11, 13)), Number(iso.slice(14, 16))];
-  const near = Math.round(m / 15) * 15;                        // to the nearest quarter hour, as TfL's pattern is
+  const near = Math.floor(m / 15) * 15;                        // the start of TfL's 15-minute slot, as the server uses (usual_busyness)
   const hour = (h + (near === 60 ? 1 : 0)) % 24;
   const minutes = near % 60;
   return `${hour % 12 || 12}${minutes ? ":" + String(minutes).padStart(2, "0") : ""}${hour < 12 ? "am" : "pm"}`;

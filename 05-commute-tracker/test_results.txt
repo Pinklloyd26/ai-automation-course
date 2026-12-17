@@ -132,6 +132,16 @@ Update, 2026-12-17 (lines timeline, D-48): after Nick's review of the Lines page
       sight after the first look: the good line looked dashed, "20:00" ran into "now", short bars cut
       their words, "since at 10:28". PASS; Nick's own browser not run.
 
+Update, 2026-12-17 21:10 (busyness trend from two real readings, D-46/D-47): the step left "not run"
+  above. Nick's monitor restarted on the new code at 20:55 (19 calls, 6 files); second run 21:10.
+    Expected (written before the 21:10 run): a 'Filling up', 'Emptying' or 'No change since 20:55'
+      label on each station; the headline follows the readings.
+    Actual: Harlesden 15 -> 14 "No change since 20:55" (a 1-point move is under the 2-point rule);
+      North Acton 11.5 -> 12.1 "No change"; Park Royal 13.5 -> 8 "Emptying since 20:55"; headline
+      "Getting quieter". All three busier than normal for the time. No sideways scroll, no script errors.
+      Found and fixed: the "normal for" label rounded 21:10 to "9:15pm", but the comparison uses
+      TfL's 21:00-21:15 slot; the label now names the slot's start ("9pm"). PASS.
+
 Evidence key:
   [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
       run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt
