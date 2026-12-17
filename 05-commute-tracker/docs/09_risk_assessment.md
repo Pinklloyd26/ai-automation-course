@@ -23,7 +23,7 @@ is required".
 | R-09 | Personal data captured | Low | High | Only public transport data and the HQ's public business postcode. No staff locations or journeys (kept out of scope on purpose) | Low |
 | R-10 | Licence breach (TfL terms) | Low | Medium | "Powered by TfL Open Data" in the report and dashboard (NFR-10). Terms to be re-read before any use beyond the demo | Low |
 | R-11 | Security: secrets or company data leaking | Low | High | No keys or credentials exist; generic User-Agent; postcode never sent; repo is private; secret checks before commit (CONTRIBUTING.md) | Low |
-| R-12 | AI-generated code with hidden errors | Medium | Medium | Every part reviewed and tested before the next; 30 test cases; AI use recorded (06_ai_development_plan.md) | Low |
+| R-12 | AI-generated code with hidden errors | Medium | Medium | Every part reviewed and tested before the next; 37 test cases (two found real bugs, B6 and B7); AI use recorded (06_ai_development_plan.md) | Low |
 | R-13 | Only one person can support it | High | Medium | Full documentation, runbook and handover (11_support_and_handover.md); DG_08's "leave next week" test | Medium |
 | R-14 | Third-party package vulnerability (`requests`) | Low | Medium | One well-maintained package, version pinned in `requirements.txt`; updated with the repo | Low |
 

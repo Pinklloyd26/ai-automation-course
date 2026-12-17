@@ -72,6 +72,12 @@ broken = original_text.replace('"timeout_seconds": 10,', '"timeout_seconds": 10'
 code, out = run_main(["--config", write_config("broken.json", broken)])
 check("TC-15", "Missing comma: exit 1, names the line and column", code == 1 and "isn't valid JSON (line" in out)
 
+# ----- TC-31: config saved by Notepad as "UTF-8 with BOM" (added in Part 6, B6) -------------
+bom_path = work / "bom.json"
+bom_path.write_text(original_text, encoding="utf-8-sig")
+check("TC-31", "Valid config saved with a BOM: loads, same settings as the original",
+      cm.load_config(bom_path) == GOOD)
+
 # ----- TC-16: missing setting ---------------------------------------------------------------
 message = problems_with(lambda c: c.pop("road_radius_km"))
 check("TC-16", "Deleted road_radius_km: named as missing", "missing these settings: road_radius_km" in message)

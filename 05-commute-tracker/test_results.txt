@@ -1,64 +1,144 @@
 PARK ROYAL COMMUTE MONITOR - TEST RESULTS
 ==========================================
 Workshop Part 6 deliverable (EG_02 2.7). Test cases and their predicted results are in
-docs/07_test_plan.md. Each result is recorded here when the test is run.
+docs/07_test_plan.md. Every expected result was written there BEFORE the test was run.
 "If it isn't recorded, it didn't happen." (DG_07)
 
-Status: formal Part 6 run NOT YET DONE. Development checks from Parts 3, 4, 5 and 7 are recorded
-below; the formal results for each TC and NC are filled in during Part 6.
+Status: Part 6 run on 2026-12-17. 37 test cases and 6 non-functional checks (43 in all):
+  38 PASS, 1 PASS with a note for Nick (TC-25), 1 PASS by simulation with a real Excel check still
+  to do (TC-28), 1 PART (NC-05: report yes, dashboard not built), 2 NOT RUN because they need the
+  dashboard or another person (TC-30, NC-06).
+  All 125 repeatable checks pass: python tests/run_all.py (evidence/part6_all_tests.txt), re-run
+  after the last code change, and TC-01 re-run live after it (10:53, ok, 16 calls, exit 0).
+  Issues found during Part 6: B6, B7, B8 fixed and re-tested; B9 noted.
+  Nick's decisions (2026-12-17): B8 -> retry budget (D-37); NC-01 wording -> reworded (D-36).
+
+Evidence key:
+  [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, run together by
+      tests/run_all.py -> evidence/part6_all_tests.txt
+  [L] live test against real TfL -> evidence/part6_live_tests.txt
+  [M] manual check by a person
 
 
 WORKSHOP TABLE (EG_02 2.7)
 --------------------------
 Test                                   Pass/Fail   Evidence
-API returned data                      -           TC-01
-Report created                         -           TC-01
-Team filter worked (line/stop/road)    -           TC-06, TC-09, TC-19
-Configuration loaded                   -           TC-01, TC-14
+API returned data                      PASS        TC-01: 6/6 feeds, 16 calls, 0 failed (live, 10:48)
+Report created                         PASS        TC-01, TC-29: output/commute_report.txt written
+Team filter worked (line/stop/road)    PASS        TC-06 (radius), TC-09 (window, limit), TC-19 to TC-21
+Configuration loaded                   PASS        TC-01 (config.json), TC-14 to TC-17 (bad config refused)
+
+The workshop's own test ideas, mapped to this project:
+  Scottish league / English league  ->  TC-22 a different site (Canary Wharf) gives different results
+  Valid team / invalid team         ->  TC-01 valid IDs; TC-19, TC-20, TC-21 invalid line, stop, road
+  Missing configuration file        ->  TC-14
 
 
-DETAILED RESULTS
-----------------
-Format for each test:
-  ID / test / date and time run / expected / actual / PASS or FAIL / issue and how it was resolved
+DETAILED RESULTS (2026-12-17)
+-----------------------------
+ID     Test / how                     Expected (from the test plan)              Actual                                   Result
+TC-01  Normal run [L][R] 10:48        Exit 0; report; 5 history files with       Exit 0; 6/6 feeds; 16 calls, 0 failed;   PASS
+       real config.json               headers; log start->feeds->counts->files   4.5 s; 100 history rows; report written;
+                                      ->finished; 16 calls                       log in that order ([R] checks the order)
+TC-02  Second run adds [L][R]         Each file gains the run's rows; header     runs.csv 3 rows after 3 real runs;       PASS
+                                      once; runs.csv 2 rows                      header once; no .tmp files left
+TC-03  Disrupted rule [R]             Central Minor Delays: disrupted, not        As expected                              PASS
+                                      severe
+TC-04  Severe rule [R]                Severe Delays: severe=true                  As expected                              PASS
+TC-05  Several statuses [R]           Part Closure wins; all_statuses lists both  As expected                              PASS
+TC-06  Radius filter [L][R]           Fewer works at 3 km than 5 km               1 at 3 km, 7 at 5 km (nearest A4000      PASS
+                                      (2026-12-17: 1 and 7)                       2.9 km); [R] 5.0 kept, 5.1 dropped
+TC-07  Active-now filter [R]          Only the no-end-date work kept              As expected, plus "starts exactly now"   PASS
+TC-08  Closure flag [R]               closes_road=true; report says so            As expected                              PASS
+TC-09  Arrivals window, limit [L][R]  Fewer at 5 than 30 min; with limit 1,       14 at 5 min, 75 at 30 min; limit 1:      PASS
+                                      never more than 1 per stop/line/direction   35 arrivals in 35 groups, max 1
+TC-10  Period tags [R]                off-peak/AM/AM/off-peak/PM/off-peak/        As expected, plus 18:59, Sunday, BST     PASS
+                                      weekend at the boundaries
+TC-11  Retention [R]                  91-day rows removed; 89-day rows kept       As expected; log "1 old rows removed"    PASS
+TC-12  Command-line override [L][R]   Uses 3 km this run; config.json unchanged   1 work within 3 km; config.json hash     PASS
+                                                                                  unchanged after all tests
+TC-13  Repeat mode [L] 10:45-10:48    3 runs about 1 minute apart; Ctrl+C stops   Runs at 10:45:19, 10:46:19, 10:47:19     PASS
+       --every 1                      cleanly                                     (no drift), all ok; "stopped by you
+                                                                                  (Ctrl+C) after 3 runs", exit 0. Note 1
+TC-14  Missing config [R][L]          "config file not found"; ERROR in log;      As expected (Part 7 live run too)        PASS
+                                      exit 1; no TfL calls
+TC-15  Invalid JSON [R]               "isn't valid JSON (line N, column N)"       As expected                              PASS
+TC-16  Missing setting [R]            "missing these settings: road_radius_km"    As expected                              PASS
+TC-17  Out-of-range values [R]        Each refused naming setting and range       21 values refused; 3 at once reported    PASS
+                                                                                  together
+TC-18  Empty optional list [L][R]     Bus feed skipped with INFO; exit 0          Skipped with a note; 15 calls; exit 0    PASS
+TC-19  Invalid line ID [L]            WARNING names "notaline"; others fine;      As expected; 16 calls; exit 2            PASS
+                                      exit 2
+TC-20  Invalid stop ID [L]            WARNING: 404 for that stop; others fine;    Re-run at 10:42 (first try hit TfL's     PASS
+                                      exit 2                                      limit, B8): only "Not a stop" skipped,
+                                                                                  404 named; exit 2
+TC-21  Invalid road ID [L]            WARNING for a999; A40 and A406 still        Re-run at 10:43: a999 404 named; A40     PASS
+                                      reported; exit 2                            and North Circular (A406) reported
+TC-22  Different site [L]             Distances and nearby works change; runs     Canary Wharf (E14 5HL, from TfL and      PASS
+                                      normally                                    postcodes.io): 14 works nearby, all
+                                                                                  different roads; exit 0
+TC-23  No network [L][R]              WARNINGs, then ERROR "couldn't reach        Live with an unreachable TfL address:    PASS
+                                      TfL"; recorded as failed; exit 1; no        exit 1; runs.csv "failed"; NO DATA
+                                      traceback                                   report; no traceback (after fix B4)
+TC-24  TfL busy (429) [R][L]          Retries and succeeds, log notes it; only    [R] as expected. Also seen for real      PASS
+                                      429: feed fails after 2 retries, partial    (B8): retries logged, items skipped,
+                                                                                  partial, no crash
+TC-25  Output correct [L] 10:48       Every line's status matches TfL's page;     Rail: matches tfl.gov.uk word for word   PASS,
+                                      arrivals plausible                          (Central Minor delays; all others good). note 2
+                                                                                  Buses: TfL's own bus board was down
+TC-26  Unexpected format [R]          Records skipped with a WARNING count; no    Failed first: a line with no             PASS
+                                      crash                                       lineStatuses showed as Good Service (B7).
+                                                                                  Fixed; re-run passes
+TC-27  Invalid output location [R]    Plain message; ERROR; exit 1                As expected                              PASS
+TC-28  History file locked [R]        "...is open in another program (Excel?)";   Simulated Excel's lock: as expected,     PASS*
+                                      ERROR; exit 1; file unchanged               all 5 files byte-for-byte unchanged.
+                                                                                  *Real Excel check: Nick, not yet run
+TC-29  Nothing to report [R]          "Good service on every watched line",       As expected                              PASS
+                                      "no road works within 5 km"; exit 0
+TC-30  Power BI integration [M]       All 5 files load; relationships work        Dashboard not built yet                  NOT RUN
 
-TC-01  Normal run                          -
-TC-02  Second run adds to history          -
-TC-03  Disrupted rule                      -
-TC-04  Severe rule                         -
-TC-05  Several statuses on one line        -
-TC-06  Radius filter                       -
-TC-07  Active-now filter                   -
-TC-08  Road closure flag                   -
-TC-09  Arrivals window and limit           -
-TC-10  Period tags (boundaries)            -
-TC-11  Retention                           -
-TC-12  Command-line override               -
-TC-13  Repeat mode                         -
-TC-14  Missing config file                 -
-TC-15  Invalid JSON                        -
-TC-16  Missing setting                     -
-TC-17  Out-of-range values                 -
-TC-18  Empty optional list                 -
-TC-19  Invalid line ID                     -
-TC-20  Invalid stop ID                     -
-TC-21  Invalid road ID                     -
-TC-22  Different site                      -
-TC-23  No network                          -
-TC-24  TfL too busy (429)                  -
-TC-25  Output is correct (validation)      -
-TC-26  Unexpected data format              -
-TC-27  Invalid output location             -
-TC-28  History file locked                 -
-TC-29  Nothing to report                   -
-TC-30  Power BI integration                -
+Added in Part 6 (gaps found by the AI test-design review, docs/07_test_plan.md):
+TC-31  Config saved with a BOM [R]    Loads normally                              Failed first with a false "invalid JSON" PASS
+                                                                                  (B6). Fixed; re-run passes
+TC-32  TfL error 500 on a feed [R]    That feed fails with ERROR; run partial     As expected                              PASS
+TC-33  Reply that isn't JSON [R]      Plain message; run partial; no traceback    As expected                              PASS
+TC-34  Timeout, then success [R]      Retried; run ok; WARNING logged             As expected                              PASS
+TC-35  Empty history file [R]         Started afresh with its header              As expected                              PASS
+TC-36  --every -1 [R]                 Refused with a plain message; exit 1        As expected                              PASS
+TC-37  TfL busy for a long time [R]   No more than 20 calls a run (16 planned +   20 calls with TfL busy on every call;    PASS
+       (added after B8, D-37)         4 retries); log says once when retries      failed (nothing answered), no traceback;
+                                      are used up                                 busy for 6 calls: 20 calls, partial
 
-NC-01  No secrets or personal data         -
-NC-02  Speed and call count                -
-NC-03  CSV format                          -
-NC-04  Dependencies                        -
-NC-05  Attribution                         -
-NC-06  Supportable by someone else         -
+NC-01  No secrets or personal data    No personal data or secrets in outputs;     Requests: only line/stop/road IDs and    PASS
+       [R][M]                         requests carry only TfL IDs (reworded,      the generic User-Agent ([R], 147 calls). note 3
+                                      D-36)
+                                                                                  No secrets, emails or personal names in
+                                                                                  outputs, except B9. The postcode and
+                                                                                  "Bighams HQ" are in the report and log
+                                                                                  by design
+NC-02  Speed and call count [M][R]    Every run under 60 s, no more than 20       Every real run: 16 calls, 4.4-7.4 s.     PASS
+                                      calls                                       Under TfL's limit a test run made 36
+                                                                                  calls in 48.7 s (B8); fixed by the retry
+                                                                                  budget, TC-37 shows 20 at most
+NC-03  CSV format [R][M]              UTF-8, header, fixed order, ISO times,      As expected on the real files (UTF-8     PASS
+                                      true/false                                  with BOM, D-32)
+NC-04  Dependencies [M]               Standard library, requests, tzdata only     argparse, csv, json, logging, math, os,  PASS
+                                                                                  re, sys, time, datetime, pathlib,
+                                                                                  zoneinfo (+tzdata), requests
+NC-05  Attribution [M]                "Powered by TfL Open Data" on the report    Report: yes. Dashboard: not built yet    PART
+                                      and every dashboard page
+NC-06  Supportable by someone else    Someone follows README and support guide    Needs another person (or Nick, using     NOT RUN
+       [M]                            and finds the run in log and dashboard      only the documents)
+
+Notes:
+1  TC-13: Ctrl+C was imitated with Python's interrupt_main(), which raises the same
+   KeyboardInterrupt. It took effect when the one-minute wait ended; a real Ctrl+C in a console
+   stops the wait at once. Worth one real try by Nick.
+2  TC-25: Nick to check route 226's diversion in the TfL Go app, and that a few departures look
+   right against a station's live board.
+3  NC-01: the test plan's expected result ("nothing found") was stricter than the design, which puts
+   the HQ postcode in the report heading and the log's selection line. It's the company's business
+   address, not personal data, and never sent to TfL. Nick agreed to reword the test (D-36).
 
 
 ISSUES FOUND
@@ -166,3 +246,22 @@ B5  Saving test output to a file showed that, when screen output is redirected (
     with UnicodeEncodeError  A TfL reason with such a character would break a scheduled run
     ->  main() switches screen output to UTF-8. Re-checked: redirected run prints "→", exit as
     expected; all three test suites still pass
+
+Found in Part 6:
+B6  A valid config.json saved by Notepad as "UTF-8 with BOM" was refused as "isn't valid JSON (line 1,
+    column 1)"  A support person could be sent hunting for a missing comma  ->  Config read as
+    utf-8-sig, which accepts both. TC-31 added; passes
+B7  If TfL dropped a line's lineStatuses field, the line showed as Good Service (no status found = good)
+    False reassurance on the dashboard if TfL's format changed  ->  id and lineStatuses now required;
+    such a line is skipped with a WARNING. TC-26 now passes
+B8  FIXED. TfL rate-limited back-to-back test runs (429 from 10:38:27, after about 80 calls in 90 s).
+    The script coped as designed (retries, named skips, partial, no crash), but retries pushed one
+    run to 36 calls and 48.7 s, over NFR-06's 20 calls. At one run per 15 minutes (16 calls) this
+    shouldn't happen. Options were: (a) a retry budget per run so a run never exceeds 20 calls;
+    (b) count NFR-06 as planned calls, retries excluded; (c) accept as a known limitation.
+    Nick chose (a)  ->  Retries only use what's left of 20 after the planned calls (4 with the
+    standard config) (D-37). TC-37 added; passes. Lesson for testing: leave a minute between
+    live runs
+B9  Noted, low risk. A config path typed in full (e.g. C:\Users\<name>\...) appears in the log as
+    typed, so it can include the Windows user name. Normal use passes "config.json". Covered by the
+    existing rule to review logs before sharing (08 logging plan); evidence copies were cleaned

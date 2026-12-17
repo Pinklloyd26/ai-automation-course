@@ -29,7 +29,10 @@ cd 05-commute-tracker
 python commute_monitor.py                 # one run
 python commute_monitor.py --every 15      # every 15 minutes until Ctrl+C
 python commute_monitor.py --config other.json
+python tests/run_all.py                   # check it still works after any change (no TfL calls)
 ```
+
+Leave about a minute between runs you start by hand: TfL limits back-to-back calls without a key.
 
 ### Run it with Windows Task Scheduler (the workplace option)
 
@@ -79,6 +82,8 @@ The same list as the README's "Known limitations", which is the one to keep up t
 - Gaps when the PC is off
 - Power BI reads local files only
 - Distances are from the postcode centre
+- Many runs close together hit TfL's rate limit. Runs are then partial; a run never makes more than 20 calls (D-37)
+- A config path typed in full appears in the log as typed, which can include the Windows user name (B9)
 
 ## Handover checklist
 

@@ -15,9 +15,9 @@ Updated as the build progresses. At the end, every row should be ✅.
 
 | Requirement | Met by | Evidence | Status |
 |---|---|---|---|
-| Connect to the API | TfL Unified API: six feeds | Solution design "TfL calls per run"; TC-01 | 🟡 |
-| Retrieve fixture and result information | Line status, arrivals, road status and disruptions | Data dictionary; TC-01, TC-25 | 🟡 |
-| Filter information according to user requirements | Lines, routes, stops and roads from config; rules 1–5 | Configuration guide; TC-06, TC-09, TC-19 | 🟡 |
+| Connect to the API | TfL Unified API: six feeds | TC-01: 6/6 feeds, 16 calls (`evidence/part6_live_tests.txt`) | ✅ |
+| Retrieve fixture and result information | Line status, arrivals, road status and disruptions | TC-01; TC-25 rail statuses match tfl.gov.uk | ✅ |
+| Filter information according to user requirements | Lines, routes, stops and roads from config; rules 1–5 | TC-06, TC-09, TC-19 to TC-22 passed live | ✅ |
 | Create an output report | `commute_report.txt` | `evidence/part7_commute_report.txt`; `tests/test_output.py` (TC-01, TC-29) | ✅ |
 | Record activity in a log file | `automation.log` | `evidence/part7_automation_log.txt`; `tests/test_output.py` (TC-01, TC-14, TC-23, TC-28) | ✅ |
 | Be configurable without changing code | `config.json` plus command-line options | `evidence/part5_output.txt`; override run in `test_results.txt` | ✅ |
@@ -34,10 +34,10 @@ Updated as the build progresses. At the end, every row should be ✅.
 | 3 | Extract the fields and display them readably (home, away, status, score) | Line, status, reason; stop, line, destination, minutes; road, severity, distance | `evidence/part3_output.txt` (6 feeds, 142 arrivals); 18 development checks in `test_results.txt` | ✅ |
 | 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | `tests/test_rules.py` 26/26; `evidence/part4_rule_tests.txt`, `part4_output.txt` | ✅ |
 | 5 | JSON configuration file, read by the script | `config.json` | `tests/test_config.py` 37/37; `evidence/part5_*` | ✅ |
-| 6 | Test: two leagues, valid team, invalid team, missing config | Two sites (TC-22); valid line (TC-01); invalid line/stop/road (TC-19 to TC-21); missing config (TC-14) | `test_results.txt` | 🟡 |
-| 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt` | 🟡 |
-| 7 | Log: script started, league selected, number processed, output file created, errors | Logging plan, "What each run logs" | `automation.log` extract in `evidence/` | 🟡 |
-| 7 | Create `automation.log` | As above | As above | 🟡 |
+| 6 | Test: two leagues, valid team, invalid team, missing config | Two sites (TC-22); valid line (TC-01); invalid line/stop/road (TC-19 to TC-21); missing config (TC-14) | `test_results.txt` | ✅ |
+| 6 | Record: API returned data, report created, team filter worked, config loaded, pass/fail | The workshop's table in `test_results.txt` | `test_results.txt`: all four PASS | ✅ |
+| 7 | Log: script started, league selected, number processed, output file created, errors | Logging plan, "What each run logs" | `evidence/part7_automation_log.txt` | ✅ |
+| 7 | Create `automation.log` | As above | As above | ✅ |
 | 8 | Use AI to help with documentation | AI development plan | Record of AI use | 🟡 |
 | 8 | README: purpose, configuration settings, dependencies, inputs, outputs, known limitations | [../README.md](../README.md) | README | 🟡 |
 
@@ -45,23 +45,23 @@ Updated as the build progresses. At the end, every row should be ✅.
 
 | Deliverable | File | Status |
 |---|---|---|
-| Main automation script | `commute_monitor.py` (the brief's `football_monitor.py`) | 🟡 (Parts 2–5 built) |
+| Main automation script | `commute_monitor.py` (the brief's `football_monitor.py`) | ✅ (Parts 2–7 built and tested) |
 | Configuration settings | `config.json` | ✅ |
-| Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ⬜ |
-| Execution log | `automation.log` | ⬜ |
-| Test results | `test_results.txt` | 🟡 (template ready) |
+| Generated report | `commute_report.txt` (the brief's `football_report.txt`) | ✅ (`evidence/part7_commute_report.txt`) |
+| Execution log | `automation.log` | ✅ (`evidence/part7_automation_log.txt`) |
+| Test results | `test_results.txt` | ✅ (Part 6 run; TC-30 and NC-06 wait for the dashboard and another person) |
 | Support documentation | `README.md` (plus this `docs/` folder) | 🟡 |
 
 ## Workshop success criteria (EG_02 2.10.1)
 
 | Criterion | Evidence | Status |
 |---|---|---|
-| Retrieve data from the API | TC-01, TC-25 | 🟡 |
+| Retrieve data from the API | TC-01, TC-25 | ✅ |
 | Apply at least one business rule | `tests/test_rules.py` 26/26 (TC-03 to TC-10); `evidence/part4_output.txt` | ✅ |
 | Use a configuration file | `tests/test_config.py` 37/37 | ✅ |
 | Generate an output report | `evidence/part7_commute_report.txt`, `evidence/part7_output.txt`; TC-01, TC-29 in `tests/test_output.py` | ✅ |
 | Record activity in a log file | `evidence/part7_automation_log.txt`; `tests/test_output.py` 47/47 | ✅ |
-| Be tested and validated | `test_results.txt` | 🟡 |
+| Be tested and validated | `test_results.txt`; `tests/run_all.py` 125/125 | 🟡 (all run except TC-30, NC-06) |
 | Include supporting documentation | README; `docs/` | 🟡 |
 
 ## Workshop learning outcomes (EG_02 2.1.2)
@@ -69,12 +69,12 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Outcome | Where shown | Status |
 |---|---|---|
 | Define an automation solution | 03, 02 | ✅ |
-| Use AI to generate and improve code | 06; record of AI use (generate: Part 2 done; improve: Parts 3–7) | 🟡 |
-| Retrieve data from an API | Solution design; TC-01 | 🟡 |
-| Process JSON data | Data dictionary; `evidence/part3_output.txt`; TC-26 to come | 🟡 |
+| Use AI to generate and improve code | 06; record of AI use (generate: Part 2; improve: Parts 3–7) | ✅ |
+| Retrieve data from an API | TC-01 live | ✅ |
+| Process JSON data | Data dictionary; `evidence/part3_output.txt`; TC-26, TC-33 | ✅ |
 | Apply business rules | Rules 1–5; `tests/test_rules.py` 26/26 | ✅ |
 | Use configuration files | Configuration guide; `tests/test_config.py` | ✅ |
-| Test and validate automation | Test plan; `test_results.txt` | 🟡 |
+| Test and validate automation | Test plan; `test_results.txt` (Part 6 run) | 🟡 (TC-30, NC-06 wait for the dashboard) |
 | Add logging and monitoring information | Logging ✅ (Part 7, `evidence/part7_automation_log.txt`); `runs.csv` records every run's status ✅; dashboard Data health page to come | 🟡 |
 | Create workplace documentation | `docs/`, README | 🟡 |
 
@@ -97,11 +97,11 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Manual checklist: before, after, integration | Test plan "Manual checklist" | ✅ (planned) |
 | Predict expected results before running | Every test case has its expected result | ✅ |
 | Normal, unusual and invalid cases; boundary values | TC-10 (time boundaries), TC-17 (ranges), TC-19 to TC-22 | ✅ (planned) |
-| Break the automation (network, config, invalid values) | TC-14 to TC-17, TC-23, TC-27, TC-28 | 🟡 |
-| Validate output is correct, not just that it ran | TC-25 | 🟡 |
+| Break the automation (network, config, invalid values) | TC-14 to TC-17, TC-23, TC-27, TC-28, TC-31 to TC-36 | ✅ |
+| Validate output is correct, not just that it ran | TC-25: rail matches tfl.gov.uk; bus check for Nick (TfL's bus board was down) | ✅ |
 | Validation of config values; try/except on API and file writing | Config validation ✅ (Part 5); API errors ✅ (Part 3); file writing ✅ (Part 7: locked file, wrong columns, TC-28) | ✅ |
-| Record results: "If it isn't recorded, it didn't happen" | `test_results.txt` | 🟡 |
-| Use AI to design test cases; humans decide | 06, Part 6 row | 🟡 |
+| Record results: "If it isn't recorded, it didn't happen" | `test_results.txt`; `evidence/part6_*` | ✅ |
+| Use AI to design test cases; humans decide | Test plan "AI test-design review"; 06, Part 6 row | ✅ |
 
 ## Module 8: Deploying for the workplace (DG_08)
 

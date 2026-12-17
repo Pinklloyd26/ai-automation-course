@@ -1,0 +1,198 @@
+Workshop Part 6: live tests against real TfL, 2026-12-17 10:36-10:49
+Each test used a copy of config.json in a temporary folder, with its own output folder and a test log,
+so the real history, report and automation.log were untouched (except TC-01, the final real run).
+Summary lines below are printed by the test harness from each run's own runs.csv and screen output.
+
+----- First pass, back-to-back (10:36-10:41) -----
+
+=== TC-06/TC-12 (radius3) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '16', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '5.6', 'lines_disrupted': '2', 'road_works_nearby': '1', 'road_closures_nearby': '0', 'arrivals_recorded': '75'}
+   screen: Run: ok, 16 calls, 0 failed, 0 warnings, 5.6 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-06 (radius5) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '16', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '4.8', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '75'}
+   screen: Run: ok, 16 calls, 0 failed, 0 warnings, 4.8 s. Powered by TfL Open Data.
+   traceback on screen: False
+      5 km: 2.92 A4000 Moderate false
+      5 km: 3.44 A219 Minimal false
+      5 km: 3.82 A40 Minimal false
+      5 km: 3.92 A219 Minimal false
+      5 km: 4.1 A219 Minimal false
+      5 km: 4.34 A219 Minimal false
+      5 km: 4.89 B455 Minimal false
+
+=== TC-09 (window5) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '16', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '4.3', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '14'}
+   screen: Run: ok, 16 calls, 0 failed, 0 warnings, 4.3 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-09 (limit1) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '36', 'calls_failed': '8', 'warnings': '6', 'duration_seconds': '48.7', 'lines_disrupted': '1', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '26'}
+   screen: Warning: Road a40 skipped: TfL was still busy after 2 retries (/Road/a40/Status)
+   screen: Warning: Road a406 skipped: TfL was still busy after 2 retries (/Road/a406/Status)
+   screen: Warning: Harlesden (Underground) skipped: TfL was still busy after 2 retries (/StopPoint/940GZZLUHSN/Arrivals)
+   screen: Warning: Harlesden (Overground) skipped: TfL was still busy after 2 retries (/StopPoint/910GHARLSDN/Arrivals)
+   screen: Warning: North Acton skipped: TfL was still busy after 2 retries (/StopPoint/940GZZLUNAN/Arrivals)
+   screen: Warning: Park Royal skipped: TfL was still busy after 2 retries (/StopPoint/940GZZLUPKR/Arrivals)
+   screen: Run: partial, 36 calls, 8 failed, 6 warnings, 48.7 s. Powered by TfL Open Data.
+   traceback on screen: False
+   limit 1: arrivals 26 groups 26 max per group 1
+
+=== TC-18 (nobuses) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '15', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '4.8', 'lines_disrupted': '1', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '72'}
+   screen: Bus routes: none listed in the config (bus_routes), so skipped
+   screen: Run: ok, 15 calls, 0 failed, 0 warnings, 4.8 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-19 (badline) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '16', 'calls_failed': '0', 'warnings': '1', 'duration_seconds': '4.7', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '72'}
+   screen: Warning: TfL didn't return rail line "notaline". Check the ID
+   screen: Run: partial, 16 calls, 0 failed, 1 warnings, 4.7 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-20 (badstop) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '26', 'calls_failed': '5', 'warnings': '5', 'duration_seconds': '25.0', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '36'}
+   screen: Warning: Barretts Green Road (U), towards Harlesden skipped: TfL was still busy after 2 retries (/StopPoint/490003652E/Arrivals)
+   screen: Warning: Barretts Green Road (W), towards Alperton / Park Royal skipped: TfL was still busy after 2 retries (/StopPoint/490003652S/Arrivals)
+   screen: Warning: Central Middlesex Hospital (C), towards Acton skipped: TfL was still busy after 2 retries (/StopPoint/490004925C/Arrivals)
+   screen: Warning: Central Middlesex Hospital (A), towards Harlesden skipped: TfL was still busy after 2 retries (/StopPoint/490004925A/Arrivals)
+   screen: Warning: Not a stop skipped: TfL doesn't recognise /StopPoint/490NOTASTOP/Arrivals (404). Check the ID
+   screen: Run: partial, 26 calls, 5 failed, 5 warnings, 25.0 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-21 (badroad) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '26', 'calls_failed': '5', 'warnings': '2', 'duration_seconds': '32.2', 'lines_disrupted': '0', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '69'}
+   screen: Warning: Road a40 skipped: TfL was still busy after 2 retries (/Road/a40/Status)
+   screen: Warning: Road a999 skipped: TfL doesn't recognise /Road/a999/Status (404). Check the ID
+   screen: Run: partial, 26 calls, 5 failed, 2 warnings, 32.2 s. Powered by TfL Open Data.
+   traceback on screen: False
+   roads reported: ['North Circular (A406)']
+
+=== TC-22 (canarywharf) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '16', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '5.1', 'lines_disrupted': '2', 'road_works_nearby': '14', 'road_closures_nearby': '0', 'arrivals_recorded': '72'}
+   screen: Run: ok, 16 calls, 0 failed, 0 warnings, 5.1 s. Powered by TfL Open Data.
+   traceback on screen: False
+      CW: 1.25 A1205 [A1205] BURDETT ROAD (E14 ,E3 ) (Tower Hamlets)
+      CW: 1.85 A1205 [A1205] BURDETT ROAD (E1 ,E14 ,E3 ) (Tower Hamlets)
+      CW: 1.98 A1020 [A1020] LOWER LEA CROSSING (E14 ,E16 ) (Newham,Tower Hamlets
+      CW: 2.33 A200 [A200] EVELYN STREET (SE8 ) (Lewisham)
+      CW: 2.61 A11 [A11] MILE END ROAD (E1 ,E3 ) (Tower Hamlets)
+      CW: 3.83 A2 [A2] OLD KENT ROAD (SE1 ,SE15 ) (Lewisham,Southwark)
+      CW: 4.02 A2 [A2] OLD KENT ROAD (SE1 ,SE15 ) (Southwark)
+      CW: 4.17 A112 [A112] GREENGATE STREET (E13 ) (Newham)
+
+=== TC-23 (offline) exit 1
+   runs.csv: {'status': 'failed', 'calls_made': '16', 'calls_failed': '16', 'warnings': '12', 'duration_seconds': '0.0', 'lines_disrupted': '0', 'road_works_nearby': '0', 'road_closures_nearby': '0', 'arrivals_recorded': '0'}
+   screen: Warning: Road a40 skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Road a406 skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Harlesden (Underground) skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Harlesden (Overground) skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: North Acton skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Park Royal skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Willesden Junction (Overground) skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Acton Main Line skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Barretts Green Road (U), towards Harlesden skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Barretts Green Road (W), towards Alperton / Park Royal skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Central Middlesex Hospital (C), towards Acton skipped: Couldn't reach TfL. Check the internet connection
+   screen: Warning: Central Middlesex Hospital (A), towards Harlesden skipped: Couldn't reach TfL. Check the internet connection
+   traceback on screen: False
+   report starts: NO DATA: nothing could be fetched from TfL this run. Details are in automation.l
+
+real config.json unchanged: True
+
+NOTE: from 10:38:27 TfL answered "busy" (429) after about 80 calls in a minute and a half of
+back-to-back test runs. The script retried, named each skipped item and marked the runs partial,
+as designed. TC-09 (limit), TC-20 and TC-21 were re-run after a pause, one minute apart:
+
+----- Re-runs, spaced out (10:41-10:45) -----
+
+=== TC-20 rerun (badstop2) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '17', 'calls_failed': '1', 'warnings': '1', 'duration_seconds': '4.9', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '74'}
+   screen: Warning: Not a stop skipped: TfL doesn't recognise /StopPoint/490NOTASTOP/Arrivals (404). Check the ID
+   screen: Run: partial, 17 calls, 1 failed, 1 warnings, 4.9 s. Powered by TfL Open Data.
+   traceback on screen: False
+
+=== TC-21 rerun (badroad2) exit 2
+   runs.csv: {'status': 'partial', 'calls_made': '17', 'calls_failed': '1', 'warnings': '1', 'duration_seconds': '6.1', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '74'}
+   screen: Warning: Road a999 skipped: TfL doesn't recognise /Road/a999/Status (404). Check the ID
+   screen: Run: partial, 17 calls, 1 failed, 1 warnings, 6.1 s. Powered by TfL Open Data.
+   traceback on screen: False
+   roads reported: ['A40', 'North Circular (A406)']
+
+=== TC-09 limit rerun (limit1b) exit 0
+   runs.csv: {'status': 'ok', 'calls_made': '16', 'calls_failed': '0', 'warnings': '0', 'duration_seconds': '5.1', 'lines_disrupted': '2', 'road_works_nearby': '7', 'road_closures_nearby': '0', 'arrivals_recorded': '35'}
+   screen: Run: ok, 16 calls, 0 failed, 0 warnings, 5.1 s. Powered by TfL Open Data.
+   traceback on screen: False
+   limit 1: arrivals 35 groups 35 max per group 1
+
+----- TC-13: --every 1, stopped after about 2.5 minutes by the interrupt Ctrl+C sends -----
+2026-12-17 10:45:19 - INFO - Script started (repeating with --every)
+2026-12-17 10:45:19 - INFO - Running every 1 minutes
+2026-12-17 10:45:19 - INFO - Run started (run 20261217-104519, off-peak)
+2026-12-17 10:45:23 - INFO - Run completed: ok, 16 calls, 0 failed, 0 warnings, 4.3 s
+2026-12-17 10:46:19 - INFO - Run started (run 20261217-104619, off-peak)
+2026-12-17 10:46:24 - INFO - Run completed: ok, 16 calls, 0 failed, 0 warnings, 5.0 s
+2026-12-17 10:47:19 - INFO - Run started (run 20261217-104719, off-peak)
+2026-12-17 10:47:24 - INFO - Run completed: ok, 16 calls, 0 failed, 0 warnings, 5.5 s
+2026-12-17 10:48:19 - INFO - Script completed: stopped by you (Ctrl+C) after 3 runs
+
+Stopped by you (Ctrl+C).
+exit code: 0
+
+----- TC-01 (final, after the last code change): real config.json, 10:48 -----
+Checking TfL for the journey to Bighams HQ, Park Royal (run 20261217-104847)
+
+COMMUTE TO BIGHAMS HQ, PARK ROYAL (NW10 7AW): Thu 17 Dec 2026, 10:48 (off-peak)
+
+DISRUPTION
+   Central (tube): Minor Delays
+      Central Line: Minor delays between North Acton and Ealing Broadway / West Ruislip and between Leytonstone and 
+   226 (bus): Special Service
+      BRUNSWICK ROAD, W5: Route 226 is on diversion towards Golders Green Station due to Thames Water works. Buses a
+   Roads: 7 works within 5 km of HQ (of 83 across London), 0 closing a road
+      2.9 km  A4000: Moderate works
+      3.4 km  A219: Minimal works
+      3.8 km  A40: Minimal works
+      3.9 km  A219: Minimal works
+      4.1 km  A219: Minimal works
+
+GOOD SERVICE
+   Rail: Bakerloo, Elizabeth line, Lioness, Mildmay, Piccadilly
+   Buses: 187, 224, 228, 260, 440, 487
+   National Rail: Chiltern Railways, Great Western Railway
+
+PLANNED (not affecting services now)
+   228: Special Service
+   Chiltern Railways: Special Service
+
+WHOLE-ROAD STATUS (covers the full length of each road, not just near HQ)
+   A40: Serious
+   North Circular (A406): Serious
+
+NEXT DEPARTURES (next 30 minutes, up to 3 per line and direction)
+   Harlesden (Underground)                                 Bakerloo to Stonebridge Park 2 min, Bakerloo to Stonebridge Park 4 min, Bakerloo to Elephant & Castle 5 min, Bakerloo to Elephant & Castle 13 min (+1 more)
+   Harlesden (Overground)                                  Lioness to London Euston 1 min, Lioness to Watford Junction 12 min, Lioness to London Euston 13 min, Lioness to Watford Junction 27 min (+1 more)
+   North Acton                                             Central to Ealing Broadway 3 min, Central to Epping 4 min, Central to North Acton 5 min, Central to West Ruislip 6 min (+3 more)
+   Park Royal                                              Piccadilly to Cockfosters 1 min, Piccadilly to Uxbridge 2 min, Piccadilly to Cockfosters 5 min, Piccadilly to Rayners Lane 13 min (+2 more)
+   Willesden Junction (Overground)                         Mildmay to Richmond (London) 0 min, Lioness to London Euston 2 min, Mildmay to Stratford (London) 3 min, Mildmay to Clapham Junction 6 min (+6 more)
+   Acton Main Line                                         Elizabeth line to Heathrow Terminal 4 3 min, Elizabeth line to Abbey Wood 7 min, Elizabeth line to Heathrow Terminal 4 12 min, Elizabeth line to Abbey Wood 22 min (+1 more)
+   Barretts Green Road (U), towards Harlesden              487 to Willesden Junction 1 min, 224 to St. Raphael's 2 min, 226 to Golders Green 4 min, 228 to Maida Hill, The Chippenham 7 min (+5 more)
+   Barretts Green Road (W), towards Alperton / Park Royal  260 to White City 3 min, 487 to South Harrow Station 4 min, 226 to Ealing Broadway 7 min, 224 to Alperton, Sainsbury's 8 min (+7 more)
+   Central Middlesex Hospital (C), towards Acton           228 to Maida Hill, The Chippenham 5 min, 260 to White City 6 min, 440 to Turnham Green Church 8 min, 260 to White City 17 min (+2 more)
+   Central Middlesex Hospital (A), towards Harlesden       226 to Golders Green 1 min, 440 to Wembley, First Way 3 min, 187 to Park Royal, Central Middlesex Hospital 6 min, 260 to Golders Green 10 min (+7 more)
+
+Run: ok, 16 calls, 0 failed, 0 warnings, 4.5 s. Powered by TfL Open Data.
+
+History updated: 5 files, 100 rows added, 0 old rows removed
+Report written to output/commute_report.txt
+
+Run completed: ok, 16 calls, 0 failed, 0 warnings, 4.5 s
+
+----- TC-25: compared with tfl.gov.uk at 10:48 (page read at the same minute as the run above) -----
+tfl.gov.uk/tube-dlr-overground/status: Central "Minor delays", same reason text word for word as the
+report ("Minor delays between North Acton and Ealing Broadway / West Ruislip and between Leytonstone
+and Epping / Hainault via Newbury Park due to train cancellations"). "Good service on all other
+lines", which covers Bakerloo, Elizabeth line, Piccadilly, Lioness and Mildmay: matches.
+tfl.gov.uk/bus/status and /bus/route/226: TfL's own service board showed "Sorry, service board
+information could not be retrieved", so route 226's diversion could not be confirmed there.

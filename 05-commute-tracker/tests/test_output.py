@@ -97,6 +97,8 @@ class FakeResponse:
         self.status_code, self.data = status_code, data
 
     def json(self):
+        if self.data == "not json":
+            raise ValueError("Expecting value")      # what requests raises for a non-JSON reply
         return self.data
 
 
@@ -110,7 +112,23 @@ def fake_get(url, headers=None, timeout=None):
     if scenario["busy_left"] > 0:
         scenario["busy_left"] -= 1
         return FakeResponse(429)
-    return FakeResponse(200, fake_reply(url.replace(config["api_root"], ""), config))
+    path = url.replace(config["api_root"], "")
+    name = scenario["name"]
+    if name == "bus routes down" and path.startswith("/Line/187"):
+        return FakeResponse(500)
+    if name == "garbled disruptions" and path.startswith("/Road/all/Disruption"):
+        return FakeResponse(200, "not json")
+    if name == "slow once" and path.startswith("/Road/all/Disruption") and not scenario.get("was_slow"):
+        scenario["was_slow"] = True
+        raise requests.exceptions.ReadTimeout("slow")
+    data = fake_reply(path, config)
+    if name == "broken data":          # TC-26: TfL changes its format and drops fields
+        if path.startswith("/Line/bakerloo") and data:
+            data[0].pop("lineStatuses")
+            data[0].pop("id")
+        if path.startswith("/Road/all/Disruption"):
+            data[0].pop("point")
+    return FakeResponse(200, data)
 
 
 cm.requests.get = fake_get
@@ -266,6 +284,21 @@ check("TC-24", "429 three times on the first feed: that feed fails, run is parti
 check("TC-24", "runs.csv records 'partial' and 1 failed call",
       rows("runs.csv")[-1]["status"] == "partial" and rows("runs.csv")[-1]["calls_failed"] == "1")
 
+# ----- TC-37: TfL busy for a long time: retries can't push a run past 20 calls (B8, D-37) ---
+check("TC-37", "Standard config plans 16 calls", cm.planned_calls(config) == 16)
+code, out, log = run(busy=100)
+last = rows("runs.csv")[-1]
+check("TC-37", "TfL busy on every call: no more than 20 calls made (16 planned + 4 retries)",
+      last["calls_made"] == "20")
+check("TC-37", "...run recorded as failed (nothing answered), no traceback",
+      code == 1 and last["status"] == "failed" and "Traceback" not in out)
+check("TC-37", "...log says once (not for every call) that the retries are used up",
+      log.count("this run's retries are used up") == 1)
+code, out, log = run(busy=6)
+last = rows("runs.csv")[-1]
+check("TC-37", "Busy for the first 6 calls: 4 retries used, then the budget stops retries; under 21 calls",
+      int(last["calls_made"]) <= 20 and last["status"] == "partial")
+
 # ----- TC-23: no network --------------------------------------------------------------------
 code, out, log = run("offline")
 check("TC-23", "No network: exit 1, no traceback", code == 1 and "Traceback" not in out)
@@ -273,6 +306,40 @@ check("TC-23", "ERROR in log: couldn't reach TfL", "ERROR - Rail lines failed: C
 check("TC-23", "Failed run still recorded in runs.csv (for monitoring)", rows("runs.csv")[-1]["status"] == "failed")
 check("TC-23", "Report replaced with a NO DATA notice, not left looking current",
       "NO DATA: nothing could be fetched from TfL" in report_path.read_text(encoding="utf-8"))
+
+# ----- Gaps found in the Part 6 AI test-design review (docs/07_test_plan.md, TC-26 and TC-32 to TC-36) -----
+lines_before = len(rows("line_status.csv"))
+code, out, log = run("broken data")
+check("TC-26", "TfL drops fields: no crash, run partial (exit 2)", code == 2 and "Traceback" not in out)
+check("TC-26", "Skipped records counted in a WARNING", "WARNING - 1 road disruptions skipped because TfL's data was incomplete" in log)
+check("TC-26", "A line with no lineStatuses is skipped with a WARNING, not shown as Good Service (B7)",
+      "WARNING - 1 rail lines skipped because TfL's data was incomplete" in log
+      and 'WARNING - TfL didn\'t return rail line "bakerloo"' in log)
+# Counted as rows added: test runs fall in the same second, so they can share a run_id.
+check("TC-26", "Other records still saved (14 of 15 lines)", len(rows("line_status.csv")) - lines_before == 14)
+
+code, out, log = run("bus routes down")
+check("TC-32", "TfL error 500 on bus routes: run partial (exit 2), other feeds saved",
+      code == 2 and "ERROR - Bus routes failed: TfL replied with an error (500)" in log
+      and rows("runs.csv")[-1]["calls_failed"] == "1" and rows("runs.csv")[-1]["status"] == "partial")
+
+code, out, log = run("garbled disruptions")
+check("TC-33", "Reply that isn't JSON: that feed fails with a plain message, run partial (exit 2)",
+      code == 2 and "wasn't valid JSON" in log and "Traceback" not in out)
+
+scenario["was_slow"] = False
+code, out, log = run("slow once")
+check("TC-34", "Timeout then success: retried, run ok (exit 0), WARNING logged",
+      code == 0 and "WARNING - TfL was slow (/Road/all/Disruption); trying again" in log)
+
+(history / "road_status.csv").write_text("", encoding="utf-8")
+code, out, log = run()
+check("TC-35", "Empty (0-byte) history file: started afresh with its header, run ok",
+      code == 0 and raw("road_status.csv").startswith(",".join(cm.HISTORY_COLUMNS["road_status.csv"])))
+
+code, out, log = run(arguments=["--config", str(config_path), "--every", "-1"])
+check("TC-36", "--every -1: refused with a plain message, exit 1, no TfL calls",
+      code == 1 and "--every must be at least 1 minute" in out and "Run started" not in log)
 
 # ----- TC-14: config errors are logged too --------------------------------------------------
 code, out, log = run(arguments=["--config", str(work / "missing.json")])

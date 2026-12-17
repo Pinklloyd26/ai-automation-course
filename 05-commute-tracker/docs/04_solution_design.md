@@ -67,7 +67,10 @@ cycle doesn't repeat cached replies.
 |---|---|---|
 | 200 | Use it | ok |
 | 404 on a single-ID call (road, stop) | WARNING: "TfL doesn't know road a999. Check config.json"; skip it | partial |
-| 429 | Wait 2 s, retry, up to 2 times; then treat as failed | partial |
+| 429 | Wait 2 s, retry, up to 2 times, within the run's retry budget (D-37); then treat as failed | partial |
+
+**Retry budget (D-37):** retries only use what's left of 20 calls after the run's planned calls (4 with the
+standard config), so a run never breaks NFR-06, even when TfL is busy for a long time.
 | Other 4xx/5xx, timeout, no connection | WARNING for that feed; carry on with the others | partial |
 | TfL answered no call at all (e.g. no network) | ERROR; report replaced by a NO DATA notice; still recorded in `runs.csv` | failed (D-33) |
 | A configured ID missing from a 200 reply | WARNING naming it | partial |

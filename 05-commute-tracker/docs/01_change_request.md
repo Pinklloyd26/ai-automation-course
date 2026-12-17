@@ -60,7 +60,7 @@ Full register: [09_risk_assessment.md](09_risk_assessment.md).
 
 ## 6. Testing
 
-30 test cases cover functional, input (normal, boundary, invalid), integration and failure scenarios, plus 6 non-functional checks. Each
+37 test cases (30 planned, 7 added in Part 6) cover functional, input (normal, boundary, invalid), integration and failure scenarios, plus 6 non-functional checks. Each
 has its expected result written *before* it's run, as the course requires. Results go in `test_results.txt`.
 Plan: [07_test_plan.md](07_test_plan.md).
 

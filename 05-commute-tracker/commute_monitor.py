@@ -44,6 +44,7 @@ LOG_FILE = SCRIPT_FOLDER / "automation.log"   # the course's file name, next to 
 USER_AGENT = "ai-automation-course-commute-monitor/1.0"   # says what's calling; nothing personal
 RETRIES = 2              # if TfL says "too many requests" (429) or is slow, retry this many times...
 RETRY_WAIT_SECONDS = 2   # ...waiting this long each time
+MAX_CALLS_PER_RUN = 20   # NFR-06. Retries only use what's left after the planned calls (D-37)
 
 EXIT_OK, EXIT_FAILED, EXIT_PARTIAL = 0, 1, 2
 
@@ -88,7 +89,8 @@ warnings = []
 
 # TfL calls made, failed and answered this run. "made" and "failed" go in runs.csv (NFR-06: no more
 # than 20 a run); "answered" tells a run with no network apart from one with some data.
-calls = {"made": 0, "failed": 0, "answered": 0}
+# "retries_left" is this run's retry budget, so retries can't push a run past MAX_CALLS_PER_RUN (D-37).
+calls = {"made": 0, "failed": 0, "answered": 0, "retries_left": RETRIES}
 
 
 def warn(message):
@@ -128,7 +130,9 @@ def load_config(path):
     if not path.is_file():
         raise ConfigError(f"config file not found: {path}")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        # utf-8-sig also accepts a file saved as "UTF-8 with BOM" (a Notepad option), which plain
+        # utf-8 wrongly reports as invalid JSON at line 1, column 1 (B6).
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as error:
         raise ConfigError(f"{path.name} isn't valid JSON (line {error.lineno}, column {error.colno}). "
                           "Check for a missing comma or quote") from None
@@ -280,13 +284,19 @@ def get_json(path, config):
     url = config["api_root"] + path
     timeout = config["timeout_seconds"]
     for attempt in range(RETRIES + 1):
-        retries_left = attempt < RETRIES
+        # Retry only if this call has retries left AND the run's budget isn't used up (D-37, B8).
+        retries_left = attempt < RETRIES and calls["retries_left"] > 0
+        if attempt < RETRIES and not retries_left and not calls.get("said_no_retries"):
+            calls["said_no_retries"] = True           # say it once per run, not for every call
+            logging.info(f"Not retrying {path} if it fails: this run's retries are used up "
+                         f"(limit {MAX_CALLS_PER_RUN} calls a run)")
         calls["made"] += 1
         try:
             response = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=timeout)
         except requests.exceptions.Timeout:
             # Seen in testing: one station took over 10 s once, then answered in 0.1 s. So retry (D-24).
             if retries_left:
+                calls["retries_left"] -= 1
                 logging.warning(f"TfL was slow ({path}); trying again")
                 print(f"   TfL was slow ({path}); trying again")
                 continue
@@ -297,6 +307,7 @@ def get_json(path, config):
             raise TflError("Couldn't reach TfL. Check the internet connection") from None
 
         if response.status_code == 429 and retries_left:
+            calls["retries_left"] -= 1
             logging.warning(f"TfL busy (429) on {path}; retrying in {RETRY_WAIT_SECONDS} s")
             print(f"   TfL is busy (429); waiting {RETRY_WAIT_SECONDS} s and trying again")
             time.sleep(RETRY_WAIT_SECONDS)
@@ -306,7 +317,7 @@ def get_json(path, config):
             if response.status_code == 404:
                 raise TflError(f"TfL doesn't recognise {path} (404). Check the ID")
             if response.status_code == 429:
-                raise TflError(f"TfL was still busy after {RETRIES} retries ({path})")
+                raise TflError(f"TfL was still busy after {attempt} retries ({path})")
             raise TflError(f"TfL replied with an error ({response.status_code}) for {path}")
         try:
             data = response.json()
@@ -315,7 +326,7 @@ def get_json(path, config):
         except ValueError:
             calls["failed"] += 1
             raise TflError(f"TfL's reply for {path} wasn't valid JSON") from None
-    calls["failed"] += 1
+    calls["failed"] += 1                          # only reached if the last try was a 429 with retries
     raise TflError(f"TfL was still busy after {RETRIES} retries ({path})")
 
 
@@ -357,10 +368,12 @@ def line_record(line):
                  "description": status.get("statusSeverityDescription", "Unknown"),
                  "reason": (status.get("reason") or "").strip(),
                  "is_now": applies_now(status)}
-                for status in line.get("lineStatuses", [])]
+                # line["lineStatuses"], not .get(): if TfL ever drops the field, the line must be
+                # skipped with a warning, not shown as Good Service because no status was found (B7).
+                for status in line["lineStatuses"]]
     return {
         "mode": line.get("modeName", ""),
-        "line_id": line.get("id", ""),
+        "line_id": line["id"],
         "line_name": line.get("name", ""),
         "all_statuses": "; ".join(status["description"] for status in statuses),
         "statuses": statuses,    # used by the rules; not a history column
@@ -807,11 +820,26 @@ def history_rows(run_row, lines, road_status, works, arrivals):
 LINE_FEEDS = ("Rail lines", "Bus routes", "National Rail")
 
 
+def planned_calls(config):
+    """How many TfL calls a run makes if nothing needs retrying (16 with the standard config).
+
+    One each for rail lines, bus routes and National Rail (if any are listed), one per road, one
+    for road disruptions, and one per station and bus stop. docs/04_solution_design.md, "TfL calls per run".
+    """
+    return (sum(1 for setting in ("rail_lines", "bus_routes", "rail_operators") if config[setting])
+            + len(config["roads"]) + 1 + len(config["stations"]) + len(config["bus_stops"]))
+
+
 def run_once(config):
     """Fetch, apply the rules, report, save. Returns the exit code: 0 ok, 2 partial, 1 failed."""
     started = time.monotonic()
     warnings.clear()
-    calls.update(made=0, failed=0, answered=0)
+    planned = planned_calls(config)
+    calls.update(made=0, failed=0, answered=0, retries_left=max(0, MAX_CALLS_PER_RUN - planned),
+                 said_no_retries=False)
+    if planned > MAX_CALLS_PER_RUN:
+        logging.warning(f"The config plans {planned} TfL calls a run, more than the {MAX_CALLS_PER_RUN} "
+                        f"allowed (NFR-06). Fewer stations, stops or roads would fix it")
     zone = ZoneInfo(config["timezone"])
     now = datetime.now(zone)
     run = describe_run(now, config["peak_windows"])

@@ -1,8 +1,8 @@
 # 05 · Park Royal Commute Monitor
 
-> **Status: build in progress.** Workshop Parts 1–5 and 7 are done: the script fetches all six feeds,
-> applies the rules, reads `config.json`, logs to `automation.log`, writes the report and keeps the history
-> files. Next: Part 6 (full testing) and Part 8 (this README, finished).
+> **Status: built and tested.** Workshop Parts 1–7 are done. Part 6 testing: every test case run except
+> those needing the Power BI dashboard or another person; all 125 repeatable checks pass
+> (`python tests/run_all.py`). Next: Part 8 (this README, finished) and the dashboard.
 
 An automation that checks every 15 minutes how the journey to Bighams HQ (Park Royal, NW10 7AW) is running:
 tube, Overground, Elizabeth line, National Rail, buses and roads. It uses Transport for London's open data.
@@ -60,7 +60,7 @@ road disruptions, live arrivals. See [docs/04_solution_design.md](docs/04_soluti
 | 04 | [Solution design](docs/04_solution_design.md) | Data flow, API calls, rules in detail, file layouts, command line |
 | 05 | [Configuration guide](docs/05_configuration_guide.md) | Every setting and its validation |
 | 06 | [AI development plan](docs/06_ai_development_plan.md) | Workshop Part 2; how AI output is checked; record of AI use |
-| 07 | [Test plan](docs/07_test_plan.md) | 30 test cases with predicted results |
+| 07 | [Test plan](docs/07_test_plan.md) | 37 test cases with predicted results |
 | 08 | [Logging and monitoring](docs/08_logging_and_monitoring.md) | What's logged, monitoring, audit trail |
 | 09 | [Risk assessment](docs/09_risk_assessment.md) | Risks, human oversight, data protection, security, licensing |
 | 10 | [Implementation and rollback](docs/10_implementation_and_rollback.md) | Build phases, demo-day plan, backout |

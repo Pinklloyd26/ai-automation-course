@@ -7,14 +7,18 @@ expected result was written **before** running, as DG_07 asks ("predict what wil
 
 ## How tests are run
 
-| Kind | How | Real TfL? |
+| Kind | How (as built) | Real TfL? |
 |---|---|---|
-| Live | Run the script normally, or with a test config | Yes |
-| Test data | The script reads saved TfL replies from `tests/data/` instead of calling TfL (fixtures with known answers, e.g. a "Severe Delays" line) | No |
-| Fake TfL | A local test server that answers like TfL but can return 429, 500, or broken data | No |
-| Manual | Steps done by hand (lock a file in Excel, unplug the network, open Power BI) | Varies |
+| Live | Run the script normally, or with a copy of the config whose output goes to a temporary folder | Yes |
+| Test data | Known records written inside the test files, e.g. a "Severe Delays" line (`tests/test_rules.py`) | No |
+| Fake TfL | Inside `tests/test_output.py`: a stand-in for `requests.get` that answers like TfL, or returns 429, 500, a non-JSON reply, a timeout or broken data (D-35). Simpler than the local test server first planned, and it tests the same code | No |
+| Manual | Steps done by hand (lock a file in Excel, open Power BI, compare with tfl.gov.uk) | Varies |
 
-Tests never edit the real `config.json`. They use `--config tests/config.test.json` or a copy.
+**Run every repeatable test with one command:** `python tests/run_all.py` (exit 0 = all passed). Run it after
+any change to the script or config.
+
+Tests never edit the real `config.json`, history or log: they use copies in temporary folders. Leave about
+a minute between live runs: TfL limits back-to-back calls without a key (issue B8 in `test_results.txt`).
 
 ## Manual checklist (DG_07 "Manual testing checklist")
 
@@ -74,11 +78,41 @@ Requirement IDs are from [02_scope_and_requirements.md](02_scope_and_requirement
 | TC-29 | Nothing to report | Test data: all Good Service, no works | Report says "Good service on every watched line" and "no road works within 5 km"; exit 0 | FR-10 |
 | TC-30 | Power BI integration | Open the dashboard; refresh after a new run | All 5 files load; relationships on `run_id` work; slicers filter every page; the new run appears | FR-13 |
 
+### Added in Part 6 (from the AI test-design review below)
+
+Expected results written before running, like the rest.
+
+| ID | Test | How | Expected | Covers |
+|---|---|---|---|---|
+| TC-31 | Config saved "UTF-8 with BOM" | Save a valid config the way Notepad's "UTF-8 with BOM" option does | Loads normally, same settings | NFR-01 |
+| TC-32 | TfL server error | Fake TfL returns 500 for bus routes | Bus routes ERROR; other feeds saved; partial; exit 2 | NFR-02, NFR-03 |
+| TC-33 | Reply that isn't JSON | Fake TfL returns text for road disruptions | Plain message; partial; no traceback | NFR-02 |
+| TC-34 | Slow, then fine | Fake TfL times out once, then answers | Retried (D-24); WARNING logged; run ok | NFR-02 |
+| TC-35 | Empty history file | Replace a history file with a 0-byte file | Started afresh with its header; run ok | NFR-07 |
+| TC-36 | Invalid repeat interval | `--every -1` | Refused with a plain message; exit 1; no TfL calls | NFR-01 |
+| TC-37 | TfL busy for a long time (added after B8) | Fake TfL returns 429 to every call, then to the first 6 | Never more than 20 calls a run (16 planned + 4 retries); log says once when retries are used up | NFR-06 |
+
+## AI test-design review (Part 6, DG_07)
+
+**Prompt:** "Suggest test cases, boundary values and invalid inputs for this script" (DG_07), given
+`commute_monitor.py` and this plan. **AI:** Claude Code, 2026-12-17. A person decides what's kept.
+
+| Suggestion | Decision | Why |
+|---|---|---|
+| Config saved with a BOM by Notepad | Added as TC-31 | Checked first: it **failed** (B6). Fixed |
+| TfL 500, non-JSON reply, timeout then success | Added as TC-32 to TC-34 | Each is a separate code path in `get_json()` that no test reached |
+| A field missing from a line (TC-26 made concrete) | Built | It **failed**: the line showed as Good Service (B7). Fixed |
+| Empty history file | Added as TC-35 | Possible after a crash or a hand edit |
+| `--every 0` and negative values | Added as TC-36 (negative); 0 already means "use the config" (TC-13) | |
+| Negative `timeToStation` (a vehicle already gone) | Not added | Checked 146 live arrivals: lowest was 0. Nothing to suggest TfL sends negatives; not tested on a guess |
+| Two runs in the same second share a `run_id` | Not added | Runs are 15 minutes apart. Seen only in the fast test suite, which counts rows instead |
+| Many back-to-back live runs | Not planned, but **happened**: TfL rate-limited them | B8. Nick chose a retry budget (D-37); TC-37 added |
+
 ### Non-functional checks (by inspection)
 
 | ID | Check | How | Expected | Covers |
 |---|---|---|---|---|
-| NC-01 | No secrets or personal data | Search the log, report, history files and request URLs for the postcode, names and emails | Nothing found; requests contain only line, stop and road IDs | NFR-05 |
+| NC-01 | No secrets or personal data | Search the log, report, history files and request URLs for names, emails and secrets; check what requests contain | No personal data or secrets in any output; requests contain only line, stop and road IDs and the generic User-Agent. The HQ postcode and name appear in the report heading and log by design: the company's address, not personal data (reworded 2026-12-17, D-36) | NFR-05 |
 | NC-02 | Speed and call count | `runs.csv` after TC-01 and the demo day | Every run under 60 s and no more than 20 calls | NFR-06 |
 | NC-03 | CSV format | Open each history file in a text editor | UTF-8, header row, fixed column order, ISO times, `true`/`false` | NFR-07 |
 | NC-04 | Dependencies | Read the script's imports | Standard library, `requests`, `tzdata` only | NFR-09 |
