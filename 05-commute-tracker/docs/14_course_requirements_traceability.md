@@ -29,8 +29,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 | 1 | Complete an Automation Definition Worksheet: inputs, processing, outputs, business rules | [03_automation_definition.md](03_automation_definition.md) | The worksheet | ✅ |
 | 1 | Inputs: league, team filter, output file (or equivalents) | Worksheet mapping table | 03, "The brief's football fields map across" | ✅ |
 | 1 | Business rule examples considered | Rules 1–5 | 03 and the solution design | ✅ |
-| 2 | Use AI to generate code that calls the API, gets JSON, shows basic information | AI development plan: starting prompt | Generated script and review notes | 🟡 |
-| 2 | Explain the API URL, requests, the JSON, the generated code; suggest prompt improvements | Review table in 06 | Filled-in review table | 🟡 |
+| 2 | Use AI to generate code that calls the API, gets JSON, shows basic information | AI development plan: starting prompt | `evidence/part2_starting_script.py` and `part2_starting_output.txt` (2026-12-17) | ✅ |
+| 2 | Explain the API URL, requests, the JSON, the generated code; suggest prompt improvements | Review table and 7 review findings in 06 | Answers drafted; **Nick to confirm in his own words** | 🟡 |
 | 3 | Extract the fields and display them readably (home, away, status, score) | Line, status, reason; stop, line, destination, minutes; road, severity, distance | Data dictionary; report; TC-01 | 🟡 |
 | 4 | At least one business rule (A team, B completed, C scheduled, D own) | Five rules, including filter by line (A-like), disrupted only (B-like), arrivals window (C-like), distance (D) | TC-03 to TC-11 | 🟡 |
 | 5 | JSON configuration file, read by the script | `config.json` | Configuration guide; TC-14 to TC-18 | 🟡 |
@@ -69,7 +69,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Outcome | Where shown | Status |
 |---|---|---|
 | Define an automation solution | 03, 02 | ✅ |
-| Use AI to generate and improve code | 06; record of AI use | 🟡 |
+| Use AI to generate and improve code | 06; record of AI use (generate: Part 2 done; improve: Parts 3–7) | 🟡 |
 | Retrieve data from an API | Solution design; TC-01 | 🟡 |
 | Process JSON data | Data dictionary; TC-26 | 🟡 |
 | Apply business rules | Rules 1–5; TC-03 to TC-11 | 🟡 |

@@ -1,0 +1,16 @@
+Workshop Part 2 - starting script output
+Run: 2026-12-17 10:04:41, python commute_monitor.py (exit code 0)
+
+Bakerloo: Good Service
+Central: Minor Delays
+Lioness: Good Service
+
+Review tests (copies of the script with a changed URL; the generated file was not edited):
+
+1. Lines "bakerloo,notaline,central"  ->  prints Bakerloo and Central only, exit 0, no warning
+2. Line "notaline" only               ->  TypeError: string indices must be integers, not 'str'
+                                          (TfL replied 404; the script didn't check the status code)
+3. Unreachable address                ->  requests.exceptions.ConnectionError ... NameResolutionError
+                                          (long traceback, no plain-English message)
+
+Full review: docs/06_ai_development_plan.md, "Review findings".
