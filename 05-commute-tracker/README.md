@@ -12,6 +12,8 @@ It's the workshop project for QA's *AI Assisted Scripting: Low-code Pathway* (Ex
 It replaces the brief's football monitor with a commute monitor that meets the same outcomes: an API,
 filtering, business rules, configuration, testing, logging and documentation.
 
+**For a plain walkthrough of how it all fits together (good for presenting), see [HOW_IT_WORKS.md](HOW_IT_WORKS.md).**
+
 ## Contents
 
 [Purpose](#purpose) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Inputs](#inputs) ·
@@ -305,6 +307,7 @@ Runbook, daily checks, the Task Scheduler setup and the handover checklist:
 ```
 05-commute-tracker/
 ├── README.md               this file (workshop Part 8)
+├── HOW_IT_WORKS.md         a plain walkthrough of the whole project, for presenting
 ├── commute_monitor.py      the automation
 ├── config.json             every setting
 ├── test_results.txt        test results (workshop Part 6)
