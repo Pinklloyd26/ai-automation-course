@@ -1,0 +1,31 @@
+Workshop Part 7: the five history files after two live runs on 2026-12-17 (header and first 3 rows of each).
+Full files are in output/history/ (git-ignored).
+
+== runs.csv (2 rows) ==
+run_id,started_local,started_utc,date,day_of_week,hour,period,status,calls_made,calls_failed,warnings,duration_seconds,lines_disrupted,lines_severe,road_works_nearby,road_closures_nearby,arrivals_recorded
+20261217-102816,2026-12-17T10:28:16,2026-12-17T10:28:16Z,2026-12-17,Thursday,10,off-peak,ok,16,0,0,5.3,2,0,7,0,73
+20261217-102832,2026-12-17T10:28:32,2026-12-17T10:28:32Z,2026-12-17,Thursday,10,off-peak,ok,16,0,0,4.4,2,0,7,0,73
+
+== line_status.csv (30 rows) ==
+run_id,mode,line_id,line_name,status,all_statuses,severity_code,disrupted,severe,reason,planned,planned_statuses
+20261217-102816,tube,bakerloo,Bakerloo,Good Service,Good Service,10,false,false,,false,
+20261217-102816,tube,central,Central,Minor Delays,Minor Delays,9,true,false,Central Line: Minor delays between North Acton and Ealing Broadway / West Ruislip and between Leytonstone and Epping / Hainault via Newbury Park due to train cancellations. GOOD SERVICE on the rest of the line.,false,
+20261217-102816,elizabeth-line,elizabeth,Elizabeth line,Good Service,Good Service,10,false,false,,false,
+
+== arrivals.csv (146 rows) ==
+run_id,stop_id,stop_name,stop_type,mode,line_name,direction,destination,minutes_away,expected_local
+20261217-102816,940GZZLUHSN,Harlesden (Underground),station,tube,Bakerloo,Southbound - Platform 1,Elephant & Castle,0,2026-12-17T10:28:13
+20261217-102816,490004925A,"Central Middlesex Hospital (A), towards Harlesden",bus stop,bus,260,towards Harlesden Or Stonebridge Park,Golders Green,1,2026-12-17T10:29:01
+20261217-102816,910GWLSDJHL,Willesden Junction (Overground),station,overground,Mildmay,Platform 5,Clapham Junction,1,2026-12-17T10:29:00
+
+== road_status.csv (4 rows) ==
+run_id,road_id,road_name,status,status_description
+20261217-102816,a40,A40,Serious,Serious
+20261217-102816,a406,North Circular (A406),Serious,Serious
+20261217-102832,a40,A40,Serious,Serious
+
+== road_disruptions.csv (14 rows) ==
+run_id,disruption_id,road,category,sub_category,severity,closes_road,location,distance_km,latitude,longitude,start_local,end_local,last_updated_local
+20261217-102816,TIMS-238981,A4000,Works,Utility works,Moderate,false,[A4000] HIGH STREET (W3 ) (Ealing),2.92,51.508325,-0.276293,2026-12-11T00:01:00,2026-12-18T18:00:00,2026-12-17T06:39:06
+20261217-102816,TIMS-227858,A219,Works,TfL works,Minimal,false,[A219] WOOD LANE (W12 ) (Hammersmith & Fulham),3.44,51.516725,-0.227212,2026-09-21T07:00:00,2027-05-25T17:30:00,2026-12-17T04:10:09
+20261217-102816,TIMS-210389,A40,Works,TfL works,Minimal,false,"[A40] WESTWAY (W10 ,W12 ) (Hammersmith & Fulham,Kensington & Chelsea)",3.82,51.515699,-0.221845,2026-11-04T13:50:00,2027-06-30T17:00:00,2026-12-17T04:08:42

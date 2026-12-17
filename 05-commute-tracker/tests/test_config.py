@@ -25,6 +25,7 @@ REAL_CONFIG = PROJECT / "config.json"
 GOOD = json.loads(REAL_CONFIG.read_text(encoding="utf-8"))
 original_text = REAL_CONFIG.read_text(encoding="utf-8")
 work = Path(tempfile.mkdtemp(prefix="commute_config_tests_"))
+cm.LOG_FILE = work / "automation.log"     # log to the temporary folder, never the real automation.log
 results = []
 
 

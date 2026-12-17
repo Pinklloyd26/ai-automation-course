@@ -26,25 +26,39 @@ Workshop Part 7 and course module 8. "If you can't see what happened, you can't 
 
 The workshop's list (EG_02 2.8) is in bold. The rest is added for support.
 
-| When | Level | Example message |
+Messages below are the script's real wording (2026-12-17): from the live log in `evidence/part7_automation_log.txt`,
+or, for problems that can't be caused safely live (404, 429, no network, a locked file), from `tests/test_output.py`.
+"Script" is the program; "Run" is one check of TfL. With `--every`, one script does many runs (D-31).
+
+| When | Level | Real message |
 |---|---|---|
-| **Script started** | INFO | `Script started (run 20261217-081500, AM peak)` |
+| **Script started** | INFO | `Script started` (or `Script started (repeating with --every)`) |
 | Config loaded | INFO | `Configuration loaded from config.json` |
 | **Selection (the brief's "league selected")** | INFO | `Watching 6 rail lines, 7 bus routes, 2 operators, 2 roads, 6 stations, 4 bus stops near NW10 7AW` |
+| Each run starts | INFO | `Run started (run 20261217-102816, off-peak)` |
 | **Number processed**, per feed | INFO | `Rail lines: 6 checked, 1 disrupted (Central: Minor Delays)` |
+| | INFO | `Bus routes: 7 checked, 1 disrupted (226: Special Service)` |
+| | INFO | `Road status: A40 Serious, North Circular (A406) Serious` |
 | | INFO | `Road works: 82 across London, 7 within 5 km, 0 closing a road` |
-| | INFO | `Arrivals: 58 kept from 10 stations and stops` |
-| Something skipped | WARNING | `TfL didn't return line "notaline". Check rail_lines in config.json` |
-| | WARNING | `Bus stop 490NOTASTOP: TfL says it doesn't exist (404). Skipped` |
-| | WARNING | `TfL busy (429) on Arrivals for 940GZZLUHSN; retrying in 2 s` |
-| **Output files created** | INFO | `History updated: 5 files, 81 rows added, 0 old rows removed` |
+| | INFO | `Arrivals fetched from 10 of 10 stations and stops`, then `Arrivals: 73 kept of 142 due` |
+| | INFO | `Bus routes: none listed in the config (bus_routes), so skipped` |
+| Something skipped | WARNING | `TfL didn't return rail line "notaline". Check the ID` |
+| | WARNING | `Park Royal skipped: TfL doesn't recognise /StopPoint/{id}/Arrivals (404). Check the ID` |
+| | WARNING | `TfL busy (429) on /Line/…/Status; retrying in 2 s` and `TfL was slow (/StopPoint/…); trying again` |
+| **Output files created** | INFO | `History updated: 5 files, 98 rows added, 0 old rows removed` |
 | | INFO | `Report written to output/commute_report.txt` |
-| **Errors encountered** | ERROR | `Couldn't reach TfL (no connection). Check the network` |
-| | ERROR | `line_status.csv is open in another program. Close it and run again` |
-| Finished | INFO | `Script completed: ok, 16 calls, 0 failed, 4.2 s` |
-| | WARNING | `Script completed: partial, 16 calls, 1 failed, 2 warnings, 5.0 s` |
+| **Errors encountered** | ERROR | `Rail lines failed: Couldn't reach TfL. Check the internet connection` |
+| | ERROR | `Nothing could be fetched from TfL this run` |
+| | ERROR | `line_status.csv is open in another program (Excel?). Close it and run again` |
+| | ERROR | `Stopped: config file not found: …` (each config problem on its own line) |
+| Each run finishes | INFO | `Run completed: ok, 16 calls, 0 failed, 0 warnings, 5.3 s` |
+| | WARNING | `Run completed: partial, 16 calls, 0 failed, 1 warnings, 5.1 s` |
+| | ERROR | `Run completed: failed, …` |
+| **Script completed** | INFO | `Script completed (exit code 0)`, or with `--every`: `Script completed: stopped by you (Ctrl+C) after 12 runs` |
 
-Unexpected errors (bugs) are logged with `logging.exception`, which records the full traceback **in the log**
+Every message on screen during a run is also in the log, so the log alone tells the story.
+
+Unexpected errors (bugs) are logged with `logging.exception("Unexpected error")`, which records the full traceback **in the log**
 for support. The person running it sees one plain sentence: "Something unexpected went wrong. Details are in automation.log".
 
 ### Log size

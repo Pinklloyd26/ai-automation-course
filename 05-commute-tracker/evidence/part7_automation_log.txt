@@ -1,0 +1,54 @@
+Workshop Part 7 / course module 8: automation.log after four runs on 2026-12-17 (reviewed: no secrets,
+no personal data; the temporary folder path is shortened to <temp folder>).
+  Runs 1-2  normal runs with config.json (INFO only, exit 0)
+  Run 3     config copy with an extra rail line "notaline" (TC-19): WARNING, run partial, exit 2
+  Run 4     --config pointing at a file that doesn't exist (TC-14): ERROR, exit 1
+
+2026-12-17 10:28:16 - INFO - Script started
+2026-12-17 10:28:16 - INFO - Configuration loaded from config.json
+2026-12-17 10:28:16 - INFO - Watching 6 rail lines, 7 bus routes, 2 operators, 2 roads, 6 stations, 4 bus stops near NW10 7AW
+2026-12-17 10:28:16 - INFO - Run started (run 20261217-102816, off-peak)
+2026-12-17 10:28:22 - INFO - Arrivals fetched from 10 of 10 stations and stops
+2026-12-17 10:28:22 - INFO - Rail lines: 6 checked, 1 disrupted (Central: Minor Delays)
+2026-12-17 10:28:22 - INFO - Bus routes: 7 checked, 1 disrupted (226: Special Service)
+2026-12-17 10:28:22 - INFO - National Rail: 2 checked, 0 disrupted
+2026-12-17 10:28:22 - INFO - Road status: A40 Serious, North Circular (A406) Serious
+2026-12-17 10:28:22 - INFO - Road works: 82 across London, 7 within 5 km, 0 closing a road
+2026-12-17 10:28:22 - INFO - Arrivals: 73 kept of 142 due
+2026-12-17 10:28:22 - INFO - History updated: 5 files, 98 rows added, 0 old rows removed
+2026-12-17 10:28:22 - INFO - Report written to output/commute_report.txt
+2026-12-17 10:28:22 - INFO - Run completed: ok, 16 calls, 0 failed, 0 warnings, 5.3 s
+2026-12-17 10:28:22 - INFO - Script completed (exit code 0)
+2026-12-17 10:28:32 - INFO - Script started
+2026-12-17 10:28:32 - INFO - Configuration loaded from config.json
+2026-12-17 10:28:32 - INFO - Watching 6 rail lines, 7 bus routes, 2 operators, 2 roads, 6 stations, 4 bus stops near NW10 7AW
+2026-12-17 10:28:32 - INFO - Run started (run 20261217-102832, off-peak)
+2026-12-17 10:28:36 - INFO - Arrivals fetched from 10 of 10 stations and stops
+2026-12-17 10:28:36 - INFO - Rail lines: 6 checked, 1 disrupted (Central: Minor Delays)
+2026-12-17 10:28:36 - INFO - Bus routes: 7 checked, 1 disrupted (226: Special Service)
+2026-12-17 10:28:36 - INFO - National Rail: 2 checked, 0 disrupted
+2026-12-17 10:28:36 - INFO - Road status: A40 Serious, North Circular (A406) Serious
+2026-12-17 10:28:36 - INFO - Road works: 82 across London, 7 within 5 km, 0 closing a road
+2026-12-17 10:28:36 - INFO - Arrivals: 73 kept of 144 due
+2026-12-17 10:28:36 - INFO - History updated: 5 files, 98 rows added, 0 old rows removed
+2026-12-17 10:28:36 - INFO - Report written to output/commute_report.txt
+2026-12-17 10:28:36 - INFO - Run completed: ok, 16 calls, 0 failed, 0 warnings, 4.5 s
+2026-12-17 10:28:36 - INFO - Script completed (exit code 0)
+2026-12-17 10:28:37 - INFO - Script started
+2026-12-17 10:28:37 - INFO - Configuration loaded from notaline.json
+2026-12-17 10:28:37 - INFO - Watching 7 rail lines, 7 bus routes, 2 operators, 2 roads, 6 stations, 4 bus stops near NW10 7AW
+2026-12-17 10:28:37 - INFO - Run started (run 20261217-102837, off-peak)
+2026-12-17 10:28:38 - WARNING - TfL didn't return rail line "notaline". Check the ID
+2026-12-17 10:28:42 - INFO - Arrivals fetched from 10 of 10 stations and stops
+2026-12-17 10:28:42 - INFO - Rail lines: 6 checked, 1 disrupted (Central: Minor Delays)
+2026-12-17 10:28:42 - INFO - Bus routes: 7 checked, 1 disrupted (226: Special Service)
+2026-12-17 10:28:42 - INFO - National Rail: 2 checked, 0 disrupted
+2026-12-17 10:28:42 - INFO - Road status: A40 Serious, North Circular (A406) Serious
+2026-12-17 10:28:42 - INFO - Road works: 82 across London, 7 within 5 km, 0 closing a road
+2026-12-17 10:28:42 - INFO - Arrivals: 73 kept of 142 due
+2026-12-17 10:28:42 - INFO - History updated: 5 files, 98 rows added, 0 old rows removed
+2026-12-17 10:28:42 - INFO - Report written to <temp folder>/p7out/commute_report.txt
+2026-12-17 10:28:42 - WARNING - Run completed: partial, 16 calls, 0 failed, 1 warnings, 5.1 s
+2026-12-17 10:28:42 - INFO - Script completed (exit code 2)
+2026-12-17 10:28:42 - INFO - Script started
+2026-12-17 10:28:42 - ERROR - Stopped: config file not found: <temp folder>\no_such_config.json

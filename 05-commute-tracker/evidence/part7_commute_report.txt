@@ -1,0 +1,40 @@
+COMMUTE TO BIGHAMS HQ, PARK ROYAL (NW10 7AW): Thu 17 Dec 2026, 10:28 (off-peak)
+
+DISRUPTION
+   Central (tube): Minor Delays
+      Central Line: Minor delays between North Acton and Ealing Broadway / West Ruislip and between Leytonstone and 
+   226 (bus): Special Service
+      BRUNSWICK ROAD, W5: Route 226 is on diversion towards Golders Green Station due to Thames Water works. Buses a
+   Roads: 7 works within 5 km of HQ (of 82 across London), 0 closing a road
+      2.9 km  A4000: Moderate works
+      3.4 km  A219: Minimal works
+      3.8 km  A40: Minimal works
+      3.9 km  A219: Minimal works
+      4.1 km  A219: Minimal works
+
+GOOD SERVICE
+   Rail: Bakerloo, Elizabeth line, Lioness, Mildmay, Piccadilly
+   Buses: 187, 224, 228, 260, 440, 487
+   National Rail: Chiltern Railways, Great Western Railway
+
+PLANNED (not affecting services now)
+   228: Special Service
+   Chiltern Railways: Special Service
+
+WHOLE-ROAD STATUS (covers the full length of each road, not just near HQ)
+   A40: Serious
+   North Circular (A406): Serious
+
+NEXT DEPARTURES (next 30 minutes, up to 3 per line and direction)
+   Harlesden (Underground)                                 Bakerloo to Elephant & Castle 0 min, Bakerloo to Harrow & Wealdstone 13 min, Bakerloo to Stonebridge Park 16 min, Bakerloo to Stonebridge Park 19 min
+   Harlesden (Overground)                                  Lioness to Watford Junction 3 min, Lioness to London Euston 4 min, Lioness to Watford Junction 18 min, Lioness to London Euston 22 min
+   North Acton                                             Central to West Ruislip 0 min, Central to Ealing Broadway 2 min, Central to Epping 3 min, Central to North Acton 4 min (+3 more)
+   Park Royal                                              Piccadilly to Cockfosters 1 min, Piccadilly to Uxbridge 1 min, Piccadilly to Cockfosters 2 min, Piccadilly to Rayners Lane 9 min (+2 more)
+   Willesden Junction (Overground)                         Mildmay to Clapham Junction 1 min, Lioness to Watford Junction 1 min, Lioness to London Euston 6 min, Mildmay to Stratford (London) 10 min (+6 more)
+   Acton Main Line                                         Elizabeth line to Heathrow Terminal 4 3 min, Elizabeth line to Abbey Wood 12 min, Elizabeth line to Heathrow Terminal 4 17 min, Elizabeth line to Abbey Wood 27 min
+   Barretts Green Road (U), towards Harlesden              228 to Maida Hill, The Chippenham 0 min, 487 to Willesden Junction 1 min, 260 to Golders Green 1 min, 224 to St. Raphael's 4 min (+7 more)
+   Barretts Green Road (W), towards Alperton / Park Royal  226 to Ealing Broadway 5 min, 224 to Alperton, Sainsbury's 8 min, 228 to Park Royal, Central Middlesex Hospital 9 min, 260 to White City 11 min (+5 more)
+   Central Middlesex Hospital (C), towards Acton           187 to Finchley Road, O2 Centre 8 min, 260 to White City 15 min, 440 to Turnham Green Church 18 min, 187 to Finchley Road, O2 Centre 23 min (+3 more)
+   Central Middlesex Hospital (A), towards Harlesden       260 to Golders Green 1 min, 224 to St. Raphael's 1 min, 187 to Park Royal, Central Middlesex Hospital 6 min, 487 to Willesden Junction 7 min (+7 more)
+
+Run: ok, 16 calls, 0 failed, 0 warnings, 4.4 s. Powered by TfL Open Data.

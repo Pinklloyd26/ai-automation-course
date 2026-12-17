@@ -18,8 +18,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Connect to the API | TfL Unified API: six feeds | Solution design "TfL calls per run"; TC-01 | 🟡 |
 | Retrieve fixture and result information | Line status, arrivals, road status and disruptions | Data dictionary; TC-01, TC-25 | 🟡 |
 | Filter information according to user requirements | Lines, routes, stops and roads from config; rules 1–5 | Configuration guide; TC-06, TC-09, TC-19 | 🟡 |
-| Create an output report | `commute_report.txt` | Report layout in solution design; TC-01 | 🟡 |
-| Record activity in a log file | `automation.log` | Logging plan; TC-01, TC-14 | 🟡 |
+| Create an output report | `commute_report.txt` | `evidence/part7_commute_report.txt`; `tests/test_output.py` (TC-01, TC-29) | ✅ |
+| Record activity in a log file | `automation.log` | `evidence/part7_automation_log.txt`; `tests/test_output.py` (TC-01, TC-14, TC-23, TC-28) | ✅ |
 | Be configurable without changing code | `config.json` plus command-line options | `evidence/part5_output.txt`; override run in `test_results.txt` | ✅ |
 
 ## Workshop parts (EG_02 2.2–2.9)
@@ -59,8 +59,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Retrieve data from the API | TC-01, TC-25 | 🟡 |
 | Apply at least one business rule | `tests/test_rules.py` 26/26 (TC-03 to TC-10); `evidence/part4_output.txt` | ✅ |
 | Use a configuration file | `tests/test_config.py` 37/37 | ✅ |
-| Generate an output report | TC-01; `evidence/commute_report.txt` | 🟡 |
-| Record activity in a log file | TC-01, TC-14, TC-28; `evidence/` log extract | 🟡 |
+| Generate an output report | `evidence/part7_commute_report.txt`, `evidence/part7_output.txt`; TC-01, TC-29 in `tests/test_output.py` | ✅ |
+| Record activity in a log file | `evidence/part7_automation_log.txt`; `tests/test_output.py` 47/47 | ✅ |
 | Be tested and validated | `test_results.txt` | 🟡 |
 | Include supporting documentation | README; `docs/` | 🟡 |
 
@@ -75,7 +75,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Apply business rules | Rules 1–5; `tests/test_rules.py` 26/26 | ✅ |
 | Use configuration files | Configuration guide; `tests/test_config.py` | ✅ |
 | Test and validate automation | Test plan; `test_results.txt` | 🟡 |
-| Add logging and monitoring information | Logging and monitoring plan; dashboard Data health page | 🟡 |
+| Add logging and monitoring information | Logging ✅ (Part 7, `evidence/part7_automation_log.txt`); `runs.csv` records every run's status ✅; dashboard Data health page to come | 🟡 |
 | Create workplace documentation | `docs/`, README | 🟡 |
 
 ## Module 6: Building flexible automations (DG_06)
@@ -99,7 +99,7 @@ Updated as the build progresses. At the end, every row should be ✅.
 | Normal, unusual and invalid cases; boundary values | TC-10 (time boundaries), TC-17 (ranges), TC-19 to TC-22 | ✅ (planned) |
 | Break the automation (network, config, invalid values) | TC-14 to TC-17, TC-23, TC-27, TC-28 | 🟡 |
 | Validate output is correct, not just that it ran | TC-25 | 🟡 |
-| Validation of config values; try/except on API and file writing | Config validation ✅ (Part 5); API errors ✅ (Part 3); file writing in Part 7 | 🟡 |
+| Validation of config values; try/except on API and file writing | Config validation ✅ (Part 5); API errors ✅ (Part 3); file writing ✅ (Part 7: locked file, wrong columns, TC-28) | ✅ |
 | Record results: "If it isn't recorded, it didn't happen" | `test_results.txt` | 🟡 |
 | Use AI to design test cases; humans decide | 06, Part 6 row | 🟡 |
 
@@ -109,8 +109,8 @@ Updated as the build progresses. At the end, every row should be ✅.
 |---|---|---|
 | Identify risks | [09_risk_assessment.md](09_risk_assessment.md) | ✅ |
 | Logging and audit trail | Logging and monitoring, "Audit trail" | ✅ (designed) |
-| Error logging | Logging plan; TC-14, TC-28 | 🟡 |
-| Monitoring automation health | Logging and monitoring; dashboard Data health | 🟡 |
+| Error logging | `evidence/part7_automation_log.txt` (TC-14 ERROR, TC-19 WARNING); `tests/test_output.py` (TC-23, TC-28, unexpected error with traceback) | ✅ |
+| Monitoring automation health | `runs.csv` status, calls and warnings per run ✅; dashboard Data health to come | 🟡 |
 | Recognise when human oversight is needed | Risk assessment, "Human oversight" | ✅ |
 | Document assumptions and decisions | Scope (assumptions); [12_decision_log.md](12_decision_log.md) | ✅ |
 | Documentation: purpose, config, dependencies, inputs/outputs, known issues, support and ownership | README; support and handover | 🟡 |
@@ -122,6 +122,6 @@ Updated as the build progresses. At the end, every row should be ✅.
 
 | Deliverable | Where | Status |
 |---|---|---|
-| Log file | `automation.log` | ⬜ |
+| Log file | `automation.log` (git-ignored); reviewed copy `evidence/part7_automation_log.txt` | ✅ |
 | README document | README | 🟡 |
-| Evidence that an error was logged successfully | TC-14 / TC-28 log lines in `evidence/` | ⬜ |
+| Evidence that an error was logged successfully | `evidence/part7_automation_log.txt` (TC-14 ERROR, TC-19 WARNING); TC-23 and TC-28 in `evidence/part7_output_tests.txt` | ✅ |

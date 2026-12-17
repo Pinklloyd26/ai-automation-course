@@ -1,0 +1,53 @@
+Workshop Part 7: repeatable output and logging tests, run 2026-12-17
+Command: python tests/test_output.py   (fake TfL, temporary folders; no network)
+
+PASS  TC-01  Normal run: exit 0
+PASS  TC-01  Report written, starting with the COMMUTE TO header
+PASS  TC-01  All 5 history files created, each with its header from the data dictionary
+PASS  TC-01  runs.csv: 1 row, status ok, 16 calls, 0 failed
+PASS  TC-01  runs.csv counts: 1 line disrupted, 1 road work nearby, 1 closing a road
+PASS  TC-01  line_status.csv: one row per line, route and operator (6 + 7 + 2 = 15)
+PASS  TC-01  road_disruptions.csv: only the nearby work (TIMS-NEAR), not the far one
+PASS  TC-01  Every row in every file carries this run's run_id
+PASS  TC-01  Log shows start -> config -> selection -> counts per feed -> files -> finished, in order
+PASS  TC-01  Log lines use the course format (date time - LEVEL - message)
+PASS  NC-03  Files start with the UTF-8 marker (utf-8-sig, D-32)
+PASS  NC-03  true/false columns are 'true' / 'false'
+PASS  NC-03  Non-English characters survive (the – in Central's reason)
+PASS  NC-03  Times are ISO local (2026-12-17T08:15:00 style), UTC ends in Z
+PASS  NC-03  Working fields (statuses, seconds_away) are not written
+PASS  TC-02  Second run: runs.csv has 2 rows
+PASS  TC-02  Every file gained the second run's rows
+PASS  TC-02  Header appears once in each file
+PASS  TC-02  No .tmp files left behind
+PASS  TC-11  Row 91 days old removed
+PASS  TC-11  Row 89 days old kept
+PASS  TC-11  Log reports 1 old row removed
+PASS  TC-28  line_status.csv locked: exit 1
+PASS  TC-28  Plain message naming the file
+PASS  TC-28  ERROR in the log
+PASS  TC-28  Every history file unchanged (not just the locked one)
+PASS  TC-28  Run recorded as failed in the log
+PASS  --  Wrong columns in road_status.csv: exit 1, plain message, no files changed
+PASS  TC-29  All good: exit 0
+PASS  TC-29  Report says good service on every watched line
+PASS  TC-29  Report says no road works within 5 km
+PASS  TC-24  One 429 then 200: run still ok (exit 0)
+PASS  TC-24  Retry logged as a WARNING
+PASS  TC-24  runs.csv counts the retry as a call (17)
+PASS  TC-24  429 three times on the first feed: that feed fails, run is partial (exit 2)
+PASS  TC-24  runs.csv records 'partial' and 1 failed call
+PASS  TC-23  No network: exit 1, no traceback
+PASS  TC-23  ERROR in log: couldn't reach TfL
+PASS  TC-23  Failed run still recorded in runs.csv (for monitoring)
+PASS  TC-23  Report replaced with a NO DATA notice, not left looking current
+PASS  TC-14  Missing config file: ERROR in the log
+PASS  --  Bug: exit 1, one plain sentence on screen, no traceback on screen
+PASS  --  Bug: full traceback in the log (logging.exception)
+PASS  NC-01  None of the 147 requests carries the postcode, HQ location, name or company
+PASS  NC-01  User-Agent is the generic one
+PASS  --  Real config.json unchanged by these tests
+PASS  --  Real automation.log not written by these tests
+
+47/47 passed
+exit code: 0

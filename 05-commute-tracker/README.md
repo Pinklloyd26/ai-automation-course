@@ -1,7 +1,8 @@
 # 05 · Park Royal Commute Monitor
 
-> **Status: design complete, build not started.** This README is finished as the workshop's Part 8
-> deliverable once the script is built and tested. Until then, it records the design and links to it.
+> **Status: build in progress.** Workshop Parts 1–5 and 7 are done: the script fetches all six feeds,
+> applies the rules, reads `config.json`, logs to `automation.log`, writes the report and keeps the history
+> files. Next: Part 6 (full testing) and Part 8 (this README, finished).
 
 An automation that checks every 15 minutes how the journey to Bighams HQ (Park Royal, NW10 7AW) is running:
 tube, Overground, Elizabeth line, National Rail, buses and roads. It uses Transport for London's open data.

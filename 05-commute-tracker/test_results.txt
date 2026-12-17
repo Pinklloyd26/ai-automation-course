@@ -4,7 +4,8 @@ Workshop Part 6 deliverable (EG_02 2.7). Test cases and their predicted results 
 docs/07_test_plan.md. Each result is recorded here when the test is run.
 "If it isn't recorded, it didn't happen." (DG_07)
 
-Status: NOT YET RUN. The build hasn't started (design approved 2026-12-17).
+Status: formal Part 6 run NOT YET DONE. Development checks from Parts 3, 4, 5 and 7 are recorded
+below; the formal results for each TC and NC are filled in during Part 6.
 
 
 WORKSHOP TABLE (EG_02 2.7)
@@ -119,3 +120,49 @@ Rule tests re-run after the change to arguments (D-28): 26/26.
 Issue found in Part 5:
 B3  Config error messages always said "config.json", even when --config named another file
     Confusing when testing with other files  ->  Message names the file used (D-27)
+
+PART 7 LOGGING AND OUTPUT CHECKS (2026-12-17)
+---------------------------------------------
+Offline, fake TfL, temporary folders (tests/test_output.py): 47/47 passed, exit 0.
+Output: evidence/part7_output_tests.txt. Expected results were written in the test before running.
+  TC-01  normal run: exit 0; report written; 5 history files with data-dictionary headers; runs.csv
+         ok, 16 calls; every row carries run_id; log in order: started -> config -> selection ->
+         counts per feed -> files -> finished, in the course format
+  TC-02  second run: every file gains the run's rows; header once; no .tmp files left
+  TC-11  retention: row 91 days old removed, 89 days old kept; log says "1 old rows removed"
+  TC-28  line_status.csv held open the way Excel does (Windows handle, read-share only): exit 1;
+         "line_status.csv is open in another program (Excel?). Close it and run again"; ERROR in
+         log; ALL five history files byte-for-byte unchanged. Real Excel check still to do in Part 6
+  --     history file with the wrong columns: exit 1, plain message, nothing changed
+  TC-29  all good, no nearby works: "Good service on every watched line" and "no road works
+         within 5 km of HQ"; exit 0
+  TC-24  one 429 then 200: ok, WARNING logged, retry counted as a call (17); 429 three times:
+         that feed fails, run partial (exit 2), runs.csv shows 1 failed call
+  TC-23  no network: exit 1, no traceback, ERROR "Couldn't reach TfL", runs.csv row "failed",
+         report replaced with a NO DATA notice
+  TC-14  missing config: ERROR in the log
+  --     a bug (forced divide by zero): one plain sentence on screen, full traceback in the log
+  NC-03  UTF-8 with BOM (D-32), true/false, ISO times, "–" survives, working fields not written
+  NC-01  147 fake requests: no postcode, HQ location, name, company or email; generic User-Agent
+  --     real config.json and real automation.log untouched
+Rule tests 26/26 and config tests 37/37 re-run after the change: no regressions (config tests now
+  log to a temporary file).
+Live (real TfL, 10:28, 2026-12-17):
+  Run 1 and 2, config.json: both ok, 16 calls, 0 failed, 5.3 s and 4.5 s, 98 history rows each;
+    runs.csv has 2 rows (live TC-02). Central Minor Delays and route 226 diversion (now current)
+    shown as disrupted; 7 road works within 5 km, none closing. evidence/part7_output.txt,
+    evidence/part7_commute_report.txt, evidence/part7_history_sample.txt
+  Run 3, copy with "notaline" added (output to a temporary folder): WARNING naming it, partial,
+    exit 2 (preview of TC-19)
+  Run 4, --config pointing at a missing file: ERROR in the log, exit 1 (TC-14)
+  Log of all four: evidence/part7_automation_log.txt (reviewed: no secrets or personal data)
+
+Issue found in Part 7:
+B4  With no network the run showed as "partial" (exit 2), not "failed": stops and roads fail one
+    at a time, so every feed came back empty rather than failing  Monitoring would under-report an
+    outage  ->  A run is "failed" when TfL answered no call at all (D-33). TC-23 test now passes
+B5  Saving test output to a file showed that, when screen output is redirected (as Task Scheduler
+    can do), Windows Python writes in the old cp1252 code page. Checked: printing "→" then crashes
+    with UnicodeEncodeError  A TfL reason with such a character would break a scheduled run
+    ->  main() switches screen output to UTF-8. Re-checked: redirected run prints "→", exit as
+    expected; all three test suites still pass

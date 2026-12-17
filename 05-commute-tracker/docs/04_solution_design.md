@@ -69,7 +69,7 @@ cycle doesn't repeat cached replies.
 | 404 on a single-ID call (road, stop) | WARNING: "TfL doesn't know road a999. Check config.json"; skip it | partial |
 | 429 | Wait 2 s, retry, up to 2 times; then treat as failed | partial |
 | Other 4xx/5xx, timeout, no connection | WARNING for that feed; carry on with the others | partial |
-| Every feed failed | ERROR | failed |
+| TfL answered no call at all (e.g. no network) | ERROR; report replaced by a NO DATA notice; still recorded in `runs.csv` | failed (D-33) |
 | A configured ID missing from a 200 reply | WARNING naming it | partial |
 
 **Exit codes:** `0` ok, `2` partial (some feeds failed), `1` failed (bad config, nothing fetched, or files couldn't be written).
@@ -89,7 +89,7 @@ A scheduler or monitor can tell the three apart.
 
 ## History files (Power BI data model)
 
-UTF-8 CSV with a header row, comma-separated, and fixed column order. Times are local UK time in ISO 8601
+UTF-8 CSV (with a byte-order mark, so Excel shows it correctly: D-32) with a header row, comma-separated, and fixed column order. Times are local UK time in ISO 8601
 (`2026-12-17T08:15:00`), plus UTC in `runs.csv`. True/false columns use `true` / `false`. Every row has
 `run_id`, which links the files.
 
@@ -177,6 +177,11 @@ UTF-8 CSV with a header row, comma-separated, and fixed column order. Times are 
 **Retention:** each run reads each file, drops rows whose run is older than `retention_days`, adds the new
 rows, writes to a temporary file, then swaps it in. If the swap fails (e.g. the file is open in Excel), the
 original is untouched and the run stops with a clear message (NFR-08).
+
+**All or nothing (D-34):** all five files are checked for a lock first, then all five temporary files are
+written, and only then are they swapped in. So a locked file leaves *every* history file unchanged, and
+Power BI never sees one file updated without the others. If a file's header doesn't match these columns,
+the run stops rather than mix layouts.
 
 ## The report (`commute_report.txt`)
 

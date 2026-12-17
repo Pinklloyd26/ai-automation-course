@@ -45,7 +45,7 @@ To remove it, delete the task.
 ## Did it run? (daily check)
 
 1. **Dashboard → Data health:** runs in the last hours, any failed or partial runs.
-2. **Log tail:** `Get-Content automation.log -Tail 20`. Look for the last `Script completed` line.
+2. **Log tail:** `Get-Content automation.log -Tail 20`. Look for the last `Run completed` line: `ok`, `partial` or `failed`.
 3. **Report:** `output/commute_report.txt`. The time at the top should be within 15 minutes.
 
 ## Common errors
@@ -56,12 +56,13 @@ To remove it, delete the task.
 | `config.json isn't valid JSON (line N, column N)` | Typing error in the file | Fix that line (missing comma or quote), or restore the backup |
 | `config.json is missing these settings: ...` | Setting deleted | Add it back (see the configuration guide) |
 | `... must be ... (it's ...)` | Value out of range | Use a value in the range shown |
-| `TfL didn't return line "..."` (WARNING) | Line ID misspelt or withdrawn | Check the ID against TfL (configuration guide, "Finding TfL IDs") |
-| `Bus stop ...: TfL says it doesn't exist (404)` | Stop ID wrong or stop removed | Find the current stop ID |
+| `TfL didn't return rail line "..."` (WARNING) | Line ID misspelt or withdrawn | Check the ID against TfL (configuration guide, "Finding TfL IDs") |
+| `<stop name> skipped: TfL doesn't recognise /StopPoint/<id>/Arrivals (404)` (WARNING) | Stop ID wrong or stop removed | Find the current stop ID |
 | `TfL busy (429)` (WARNING) | Rate limit | Usually clears by itself. If frequent, register a free TfL key (improvement plan) |
 | `Couldn't reach TfL` | No network, or TfL down | Check the internet; check TfL's status. Next run retries automatically |
-| `... is open in another program` | A history CSV is open in Excel | Close it. Power BI reading it is fine; Excel locks it |
-| `Couldn't create the output folder` | Bad `output_folder`, or no permission | Fix the path in config |
+| `... is open in another program (Excel?)` | A history CSV is open in Excel | Close it. Power BI reading it is fine; Excel locks it. Nothing was changed, so just run again |
+| `... has different columns from the ones this script writes` | A history file from another version, or edited by hand | Move it out of `output/history`; a new one starts next run |
+| `couldn't create or write to the output_folder ...` | Bad `output_folder`, or no permission | Fix the path in config |
 | `Something unexpected went wrong. Details are in automation.log` | A bug | Read the traceback in the log; raise it with the owner |
 
 ## Change a setting
