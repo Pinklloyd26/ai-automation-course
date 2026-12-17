@@ -45,6 +45,29 @@ Update, 2026-12-17 (Nick's review, D-42: resource use): the live map was redrawn
   pages opened in Edge: they look as before; no script errors (only the browser's own favicon request
   gets a 404). Still to do by Nick: try it in their own browser.
 
+Update, 2026-12-17 (refactor, D-43): code tidied with no change to what it does.
+    Expected (set before the work): all 173 repeatable checks still pass; log and screen messages
+      unchanged (they're checked by TC-11, TC-14, TC-23 to TC-28); every page looks as before in light
+      mode, dark mode and after the Theme button; no script errors.
+    Actual: 173/173 pass (evidence/dashboard_all_tests.txt). TC-30's Now check also checks the new status
+      levels the server sends. Pages looked at in light, Windows dark and Theme-button dark: as before, no
+      script errors. One problem found while checking: the running dashboard still had the old Python
+      code, so the page lost its status icons until the dashboard was restarted. Not a bug in the code,
+      but a reminder: after changing a .py file, restart the dashboard. PASS.
+
+Update, 2026-12-17 (new design, D-44): the dashboard rebuilt to Nick's mock-up.
+    Target (set when the work began, but written down here only afterwards): all 173 repeatable checks
+      still pass, including TC-38 (no inline styles or scripts, no outside addresses in the page); every
+      page works in the new dark default and in light after the Theme button; no script errors; the
+      Your commute page matches the mock-up's layout (map, line disruptions, next departures, roads and
+      works) without TfL's roundel, outside pictures or outside fonts.
+    Actual: 173/173 pass (evidence/dashboard_all_tests.txt). All six pages screenshotted in headless Edge
+      at 1500 x 1000, dark and light (evidence/dashboard_screenshots/): no script errors. Fixed while
+      checking: header figures wrapping, two station labels overprinting, a gap under the map, cut-off
+      destinations, a blank row where TfL gave no destination, a stray scrollbar on the live map's side
+      panel. Not checked: narrow windows (under 1200 px the page stacks into one column; looked at in
+      code only), and Nick's own browser. PASS, with those two not run.
+
 Evidence key:
   [R] repeatable test, no TfL: tests/test_rules.py, test_config.py, test_output.py, test_dashboard.py,
       run together by tests/run_all.py -> evidence/part6_all_tests.txt, evidence/dashboard_all_tests.txt

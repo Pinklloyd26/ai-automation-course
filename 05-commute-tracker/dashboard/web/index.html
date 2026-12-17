@@ -8,52 +8,73 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <h1 id="title">Commute to HQ</h1>
-      <p id="subtitle" class="muted">Loading…</p>
-    </div>
-    <div class="top-right">
-      <div id="freshness" class="freshness" aria-live="polite"></div>
-      <button id="theme" class="ghost" type="button" title="Switch light / dark">◐ Theme</button>
-    </div>
-  </header>
+<div class="shell">
+  <!-- The sidebar (D-44). The icons are drawn here as simple lines, so nothing is loaded from outside. -->
+  <aside class="sidebar">
+    <div class="logo">BIGHAM'S</div>
+    <nav class="nav" aria-label="Pages">
+      <a href="#now" data-page="now">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/></svg>Commute</a>
+      <a href="#map" data-page="map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>Live map</a>
+      <a href="#lines" data-page="lines">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M2.5 12h19"/></svg>Lines</a>
+      <a href="#waits" data-page="waits">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="14.5" rx="3"/><path d="M5 11h14M8.5 21v-3M15.5 21v-3"/><circle cx="8.5" cy="14.5" r=".6"/><circle cx="15.5" cy="14.5" r=".6"/></svg>Buses &amp; waits</a>
+      <a href="#roads" data-page="roads">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17V11l2.2-5h9.6L19 11v6M5 11h14M4 17h16M6.5 20v-3M17.5 20v-3"/><circle cx="8" cy="14" r=".6"/><circle cx="16" cy="14" r=".6"/></svg>Roads</a>
+      <a href="#health" data-page="health">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M10 20v-9M15 20v-6M20 20V5"/></svg>Data health</a>
+    </nav>
+    <div class="nav-rule"></div>
+    <button id="theme" class="nav-button" type="button" title="Switch between dark and light">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z"/></svg><span id="theme-label">Light mode</span></button>
+  </aside>
 
-  <nav class="tabs" aria-label="Pages">
-    <a href="#now" data-page="now">Now</a>
-    <a href="#map" data-page="map">Live map</a>
-    <a href="#lines" data-page="lines">Lines</a>
-    <a href="#waits" data-page="waits">Buses and waits</a>
-    <a href="#roads" data-page="roads">Roads</a>
-    <a href="#health" data-page="health">Data health</a>
-  </nav>
+  <div class="content">
+    <header class="top">
+      <div class="brand">
+        <h1 id="title">Your commute</h1>
+        <p id="subtitle">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>
+          <span id="place">Loading…</span>
+        </p>
+      </div>
+      <div id="kpis" class="kpis" aria-label="Right now"></div>
+      <div class="top-right">
+        <div id="freshness" class="freshness" aria-live="polite"></div>
+        <div id="refreshed" class="refreshed"></div>
+      </div>
+    </header>
 
-  <section id="filters" class="filters" aria-label="Filters">
-    <div class="segmented" id="range" role="group" aria-label="Date range">
-      <button type="button" data-value="today">Today</button>
-      <button type="button" data-value="7d">Last 7 days</button>
-      <button type="button" data-value="30d">Last 30 days</button>
-      <button type="button" data-value="all">All (90 days)</button>
-    </div>
-    <label class="select">Period
-      <select id="period">
-        <option value="all">All day</option>
-        <option value="AM peak">AM peak (07:00–10:00)</option>
-        <option value="PM peak">PM peak (16:00–19:00)</option>
-        <option value="off-peak">Off-peak</option>
-        <option value="weekend">Weekend</option>
-      </select>
-    </label>
-    <span id="filter-note" class="muted"></span>
-  </section>
+    <section id="filters" class="filters" aria-label="Filters">
+      <div class="segmented" id="range" role="group" aria-label="Date range">
+        <button type="button" data-value="today">Today</button>
+        <button type="button" data-value="7d">Last 7 days</button>
+        <button type="button" data-value="30d">Last 30 days</button>
+        <button type="button" data-value="all">All (90 days)</button>
+      </div>
+      <label class="select">Period
+        <select id="period">
+          <option value="all">All day</option>
+          <option value="AM peak">AM peak (07:00–10:00)</option>
+          <option value="PM peak">PM peak (16:00–19:00)</option>
+          <option value="off-peak">Off-peak</option>
+          <option value="weekend">Weekend</option>
+        </select>
+      </label>
+      <span id="filter-note" class="muted"></span>
+    </section>
 
-  <main id="page"></main>
+    <main id="page"></main>
 
-  <div id="tooltip" class="tooltip" role="status" hidden></div>
+    <footer class="foot">
+      Powered by TfL Open Data. Advisory only: check TfL before you travel.
+      <span class="muted"> · Updates every minute · Runs on this computer only.</span>
+    </footer>
+  </div>
+</div>
 
-  <footer class="foot">
-    Powered by TfL Open Data. Advisory only: check TfL before you travel.
-    <span class="muted"> · Updates every minute · Runs on this computer only.</span>
-  </footer>
+<div id="tooltip" class="tooltip" role="status" hidden></div>
 </body>
 </html>

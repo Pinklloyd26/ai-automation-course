@@ -190,7 +190,7 @@ Each page answers one question, in words first and then a picture.
 
 | Page | The question it answers |
 |---|---|
-| **Now** | Can I get in right now? (Each figure is a link to the detail) |
+| **Your commute** | Can I get in right now? A map of your lines, the disruptions, next departures and road works on one page |
 | **Live map** | What's happening around HQ, at a glance? |
 | **Lines** | Which lines let me down, and when? |
 | **Buses and waits** | If I go to the stop now, how long will I wait? |

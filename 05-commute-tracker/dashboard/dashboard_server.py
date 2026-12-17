@@ -71,8 +71,11 @@ MODE_ORDER = {"tube": 0, "elizabeth-line": 1, "overground": 2, "national-rail": 
 # 1. Reading the history files
 # =====================================================================================
 
-def read_history(history_folder):
-    """All five history files as lists of dicts (text values). A missing file is just empty."""
+def read_all_history(history_folder):
+    """All five history files as lists of dicts (text values). A missing file is just empty.
+
+    (The monitor has its own read_history(), which reads one file to add to it. This one only reads.)
+    """
     history = {}
     for name in cm.HISTORY_COLUMNS:
         path = Path(history_folder) / name
@@ -104,7 +107,13 @@ def to_float(text, default=None):
 
 
 def yes(text):
+    """The history files store true/false as text."""
     return text == "true"
+
+
+def average(values):
+    """The mean to one decimal place, or None if there's nothing to average."""
+    return round(sum(values) / len(values), 1) if values else None
 
 
 # =====================================================================================
@@ -134,16 +143,14 @@ def now_page(history, config, now):
     works = [row for row in history["road_disruptions"] if row["run_id"] == run_id]
     works.sort(key=lambda row: to_float(row["distance_km"], 99))
 
-    # Next departures, in the order the stops are listed in the config
+    # Next departures, in the order the stops are listed in the config (then any others in the history)
     arrivals = [row for row in history["arrivals"] if row["run_id"] == run_id]
-    order = [stop["id"] for stop in config["stations"] + config["bus_stops"]]
+    watched = {stop["id"]: stop for stop in cm.watched_stops(config)}
     stops = []
-    for stop_id in order + sorted({row["stop_id"] for row in arrivals} - set(order)):
+    for stop_id in list(watched) + sorted({row["stop_id"] for row in arrivals} - set(watched)):
         due = sorted((row for row in arrivals if row["stop_id"] == stop_id), key=lambda row: to_int(row["minutes_away"]))
-        name = next((stop["name"] for stop in config["stations"] + config["bus_stops"] if stop["id"] == stop_id),
-                    due[0]["stop_name"] if due else stop_id)
-        kind = "station" if any(stop["id"] == stop_id for stop in config["stations"]) else "bus stop"
-        stops.append({"id": stop_id, "stop": name, "type": kind,
+        stop = watched.get(stop_id) or {"name": due[0]["stop_name"] if due else stop_id, "type": "bus stop"}
+        stops.append({"id": stop_id, "stop": stop["name"], "type": stop["type"],
                       "departures": [{"line": row["line_name"], "destination": row["destination"],
                                       "minutes": to_int(row["minutes_away"]), "mode": row["mode"],
                                       "expected": row["expected_local"]} for row in due[:6]]})
@@ -153,9 +160,6 @@ def now_page(history, config, now):
         "started": latest["started_local"],
         "minutes_since": max(0, int((now - started).total_seconds() // 60)),
         "status": latest["status"],
-        "period": latest["period"],
-        "calls": to_int(latest["calls_made"]),
-        "warnings": to_int(latest["warnings"]),
         "counts": {
             "disrupted": sum(yes(row["disrupted"]) for row in lines),
             "severe": sum(yes(row["severe"]) for row in lines),
@@ -164,9 +168,10 @@ def now_page(history, config, now):
             "closures": sum(yes(row["closes_road"]) for row in works),
         },
         "lines": [{"id": row["line_id"], "name": row["line_name"], "mode": row["mode"], "status": row["status"],
-                   "disrupted": yes(row["disrupted"]), "severe": yes(row["severe"]), "reason": row["reason"],
-                   "planned": row["planned_statuses"]} for row in lines],
-        "roads": [{"name": row["road_name"], "status": row["status"], "description": row["status_description"]}
+                   "level": line_level(row), "disrupted": yes(row["disrupted"]), "severe": yes(row["severe"]),
+                   "reason": row["reason"], "planned": row["planned_statuses"]} for row in lines],
+        "roads": [{"name": row["road_name"], "status": row["status"], "description": row["status_description"],
+                   "level": road_level(row["status"])}
                   for row in history["road_status"] if row["run_id"] == run_id],
         "works": [{"road": row["road"], "location": row["location"], "severity": row["severity"],
                    "category": row["category"], "sub_category": row["sub_category"],
@@ -177,10 +182,12 @@ def now_page(history, config, now):
     }
 
 
-# ---- Shared by the Lines and Roads pages: status over time, in blocks ("buckets") of time ----
+# ---- Status levels, used by every page: good, warning, serious, critical (worst last) ----
+# The page colours these, always with an icon and a label. They're worked out here, once, so the page
+# doesn't need its own copy of the rules.
 
-BLOCK_SIZES = [(1, 15), (7, 120), (31, 480), (None, 1440)]   # history up to N days -> block minutes
 LEVEL_RANK = {"good": 0, "warning": 1, "serious": 2, "critical": 3}
+BLOCK_SIZES = [(1, 15), (7, 120), (31, 480), (None, 1440)]   # history up to N days -> block minutes
 COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
 
 
@@ -253,7 +260,7 @@ def lines_page(history, runs, blocks):
             "severe": sum(yes(row["severe"]) for row in rows),
             "usual_problem": Counter(row["status"] for row in problems).most_common(1)[0][0] if problems else "",
             "last_problem": by_id[problems[-1]["run_id"]]["started_local"] if problems else None,
-            "latest_status": latest["status"], "latest_level": line_level(latest), "latest_reason": latest["reason"],
+            "latest_status": latest["status"], "latest_level": line_level(latest),
             "by_period": dict(by_period),
             "history": status_history([(by_id[row["run_id"]]["started_local"], line_level(row), row["status"])
                                        for row in rows], blocks),
@@ -281,9 +288,7 @@ def waits_page(history, run_ids, run_hour, config):
         service["stop_name"], service["type"] = stop_name, stop_type
         by_hour[run_hour[run_id]].append(minutes)
 
-    configured = config["stations"] + config["bus_stops"]
-    names = {stop["id"]: stop["name"] for stop in configured}
-    order = [stop["id"] for stop in configured]
+    names = {stop["id"]: stop["name"] for stop in cm.watched_stops(config)}     # in config order
     stops = {}
     for (stop_id, line, direction), service in services.items():
         waits = sorted(service["waits"])
@@ -291,18 +296,17 @@ def waits_page(history, run_ids, run_hour, config):
                                           "type": service["type"], "services": []})
         stop["services"].append({
             "line": line, "direction": direction, "towards": service["towards"].most_common(1)[0][0],
-            "typical": round(sum(waits) / len(waits), 1), "median": waits[len(waits) // 2],
+            "typical": average(waits), "median": waits[len(waits) // 2],
             "shortest": waits[0], "longest": waits[-1], "samples": len(waits)})
     for stop in stops.values():
         stop["services"].sort(key=lambda service: (service["typical"], service["line"]))
-    ordered = [stops[stop_id] for stop_id in order if stop_id in stops] + \
-              [stop for stop_id, stop in sorted(stops.items()) if stop_id not in order]
-    every = [minutes for minutes, *_ in soonest.values()]
+    ordered = [stops[stop_id] for stop_id in names if stop_id in stops] + \
+              [stop for stop_id, stop in sorted(stops.items()) if stop_id not in names]
     return {
         "stops": ordered,
-        "by_hour": [{"hour": hour, "avg_wait": round(sum(v) / len(v), 1), "samples": len(v)}
-                    for hour, v in sorted(by_hour.items())],
-        "overall": round(sum(every) / len(every), 1) if every else None,
+        "by_hour": [{"hour": hour, "avg_wait": average(waits), "samples": len(waits)}
+                    for hour, waits in sorted(by_hour.items())],
+        "overall": average([minutes for minutes, *_ in soonest.values()]),
     }
 
 
@@ -329,8 +333,7 @@ def roads_page(history, runs, blocks, config):
                      "category": row["category"], "sub_category": row["sub_category"], "severity": row["severity"],
                      "closes_road": yes(row["closes_road"]), "distance_km": to_float(row["distance_km"]),
                      "lat": lat, "lon": lon, "direction": compass(config["hq_location"], lat, lon),
-                     "start": row["start_local"], "end": row["end_local"],
-                     "last_seen": by_id[row["run_id"]]["started_local"], "now": row["run_id"] == latest_id})
+                     "end": row["end_local"], "now": row["run_id"] == latest_id})
         work["times_seen"] += 1
     rows_by_road = defaultdict(list)
     for row in sorted((r for r in history["road_status"] if r["run_id"] in by_id), key=lambda r: r["run_id"]):
@@ -360,7 +363,7 @@ def health_page(runs):
         "partial": sum(run["status"] == "partial" for run in runs),
         "failed": sum(run["status"] == "failed" for run in runs),
         "max_calls": max((to_int(run["calls_made"]) for run in runs), default=0),
-        "avg_duration": round(sum(durations) / len(durations), 1) if durations else None,
+        "avg_duration": average(durations),
         "per_hour": [{"hour": bucket, "runs": per_hour[bucket]} for bucket in buckets],
         "problems": [{"started": run["started_local"], "status": run["status"], "calls": to_int(run["calls_made"]),
                       "failed": to_int(run["calls_failed"]), "warnings": to_int(run["warnings"]),
@@ -409,7 +412,11 @@ THIN_METRES = 15                                        # drop points closer tog
 
 
 class MapState:
-    """What the map shapes are doing: 'ready', 'loading' or 'failed', shared between threads."""
+    """Where the map shapes have got to, shared between the background fetch and the web server.
+
+    status: 'missing' (not started), 'loading', 'ready' or 'failed'. The lock stops the two threads
+    reading and writing it at the same moment.
+    """
     def __init__(self):
         self.lock = threading.Lock()
         self.status = "missing"
@@ -444,6 +451,7 @@ def thin(points):
 
 
 def short_station_name(name):
+    """'Harlesden Underground Station' -> 'Harlesden', for labels on the map."""
     for ending in (" Underground Station", " Rail Station", " DLR Station", " (London) Rail Station", " Station"):
         if name.endswith(ending):
             return name[: -len(ending)]
@@ -481,14 +489,13 @@ def fetch_map_geometry(config, get=tfl_get, pause=MAP_CALL_GAP_SECONDS, say=prin
 
     # The stops we watch; any not found on a route are looked up on their own
     stops = []
-    for stop in config["stations"] + config["bus_stops"]:
+    for stop in cm.watched_stops(config):
         point = points.get(stop["id"])
         if point is None:
             time.sleep(pause)
             found = get(config, f"/StopPoint/{stop['id']}")
             point = {"lat": round(found["lat"], 5), "lon": round(found["lon"], 5), "lines": []}
-        kind = "station" if stop in config["stations"] else "bus stop"
-        stops.append({"id": stop["id"], "name": stop["name"], "type": kind,
+        stops.append({"id": stop["id"], "name": stop["name"], "type": stop["type"],
                       "lat": point["lat"], "lon": point["lon"], "lines": point["lines"]})
     stations = [point for point in points.values() if not point["id"].startswith("490")]   # 490... = bus stops
     return {"fetched": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "lines": lines, "stations": stations,
@@ -573,7 +580,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             zone = ZoneInfo(self.config["timezone"])
             now = datetime.now(zone).replace(tzinfo=None)
-            data = build_dashboard(read_history(self.history_folder), self.config, now,
+            data = build_dashboard(read_all_history(self.history_folder), self.config, now,
                                    first("range", "7d"), first("period", "all"))
             self.send_bytes(200, json.dumps(data).encode("utf-8"), "application/json; charset=utf-8")
         except Exception as error:                                   # a bug: details in the terminal only

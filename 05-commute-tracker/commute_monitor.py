@@ -47,6 +47,7 @@ RETRY_WAIT_SECONDS = 2   # ...waiting this long each time
 MAX_CALLS_PER_RUN = 20   # NFR-06. Retries only use what's left after the planned calls (D-37)
 
 EXIT_OK, EXIT_FAILED, EXIT_PARTIAL = 0, 1, 2
+EXIT_CODES = {"ok": EXIT_OK, "partial": EXIT_PARTIAL, "failed": EXIT_FAILED}   # a run's status -> exit code
 
 
 class TflError(Exception):
@@ -77,10 +78,10 @@ def start_logging():
     )
 
 
-def say(message):
-    """Show a message on screen and record it in the log."""
+def say(message, level=logging.INFO):
+    """Show a message on screen and record the same words in the log (at INFO unless told otherwise)."""
     print(message)
-    logging.info(message.strip())
+    logging.log(level, message.strip())
 
 
 # Problems that didn't stop the run (a stop or road skipped, incomplete data). They make the run
@@ -89,8 +90,9 @@ warnings = []
 
 # TfL calls made, failed and answered this run. "made" and "failed" go in runs.csv (NFR-06: no more
 # than 20 a run); "answered" tells a run with no network apart from one with some data.
-# "retries_left" is this run's retry budget, so retries can't push a run past MAX_CALLS_PER_RUN (D-37).
-calls = {"made": 0, "failed": 0, "answered": 0, "retries_left": RETRIES}
+# "retries_left" is this run's retry budget, so retries can't push a run past MAX_CALLS_PER_RUN (D-37), and
+# "said_no_retries" makes sure the log mentions a used-up budget only once a run. run_once() resets them all.
+calls = {"made": 0, "failed": 0, "answered": 0, "retries_left": RETRIES, "said_no_retries": False}
 
 
 def warn(message):
@@ -286,7 +288,7 @@ def get_json(path, config):
     for attempt in range(RETRIES + 1):
         # Retry only if this call has retries left AND the run's budget isn't used up (D-37, B8).
         retries_left = attempt < RETRIES and calls["retries_left"] > 0
-        if attempt < RETRIES and not retries_left and not calls.get("said_no_retries"):
+        if attempt < RETRIES and not retries_left and not calls["said_no_retries"]:
             calls["said_no_retries"] = True           # say it once per run, not for every call
             logging.info(f"Not retrying {path} if it fails: this run's retries are used up "
                          f"(limit {MAX_CALLS_PER_RUN} calls a run)")
@@ -297,8 +299,7 @@ def get_json(path, config):
             # Seen in testing: one station took over 10 s once, then answered in 0.1 s. So retry (D-24).
             if retries_left:
                 calls["retries_left"] -= 1
-                logging.warning(f"TfL was slow ({path}); trying again")
-                print(f"   TfL was slow ({path}); trying again")
+                say(f"   TfL was slow ({path}); trying again", logging.WARNING)
                 continue
             calls["failed"] += 1
             raise TflError(f"TfL didn't answer within {timeout} seconds ({path})") from None
@@ -434,6 +435,15 @@ def arrival_record(arrival, stop, stop_type, zone):
         "expected_local": local_time(arrival.get("expectedArrival"), zone),
         "seconds_away": seconds,     # for sorting; not a history column
     }
+
+
+def watched_stops(config):
+    """Every station and bus stop in the config, in order, each with its type ("station" or "bus stop").
+
+    The arrivals feed, the report and the dashboard all need this same list, so it's made in one place.
+    """
+    return ([{**stop, "type": "station"} for stop in config["stations"]]
+            + [{**stop, "type": "bus stop"} for stop in config["bus_stops"]])
 
 
 def skip_broken(items, make_record, label):
@@ -591,18 +601,16 @@ def fetch_road_disruptions(config, zone):
 def fetch_arrivals(config, zone):
     """One call per station or stop. If one fails, the others still count (NFR-03)."""
     records, answered = [], 0
-    for stop_type, setting in (("station", "stations"), ("bus stop", "bus_stops")):
-        for stop in config[setting]:
-            try:
-                arrivals = get_json(f"/StopPoint/{stop['id']}/Arrivals", config)
-            except TflError as error:
-                warn(f"{stop['name']} skipped: {error}")
-                continue
-            records += skip_broken(arrivals, lambda item, s=stop, t=stop_type: arrival_record(item, s, t, zone),
-                                   "arrivals")
-            answered += 1
-    logging.info(f"Arrivals fetched from {answered} of {len(config['stations']) + len(config['bus_stops'])} "
-                 f"stations and stops")
+    stops = watched_stops(config)
+    for stop in stops:
+        try:
+            arrivals = get_json(f"/StopPoint/{stop['id']}/Arrivals", config)
+        except TflError as error:
+            warn(f"{stop['name']} skipped: {error}")
+            continue
+        records += skip_broken(arrivals, lambda item, s=stop: arrival_record(item, s, s["type"], zone), "arrivals")
+        answered += 1
+    logging.info(f"Arrivals fetched from {answered} of {len(stops)} stations and stops")
     return records
 
 
@@ -623,11 +631,16 @@ def feeds_for(config, zone):
 #    screen and saved as output/commute_report.txt.
 # =====================================================================================
 
+def report_heading(config, run):
+    """The report's first line, e.g. COMMUTE TO BIGHAMS HQ, PARK ROYAL (NW10 7AW): Thu 17 Dec 2026, 10:28 (off-peak)."""
+    started = datetime.fromisoformat(run["started_local"])
+    return (f"COMMUTE TO {config['hq_name'].upper()} ({config['hq_postcode']}): "
+            f"{started:%a %d %b %Y, %H:%M} ({run['period']})")
+
+
 def build_report(config, run, lines, road_status, works, works_in_london, arrivals, summary):
     """The report as text. Nothing is printed here, so the same text goes to screen and file."""
-    started = datetime.fromisoformat(run["started_local"])
-    out = [f"COMMUTE TO {config['hq_name'].upper()} ({config['hq_postcode']}): "
-           f"{started:%a %d %b %Y, %H:%M} ({run['period']})"]
+    out = [report_heading(config, run)]
 
     disrupted = [line for line in lines if line["disrupted"]]
     out.append("\nDISRUPTION")
@@ -670,7 +683,7 @@ def build_report(config, run, lines, road_status, works, works_in_london, arriva
 
     out.append(f"\nNEXT DEPARTURES (next {config['arrivals_window_minutes']} minutes, "
                f"up to {config['arrivals_per_direction']} per line and direction)")
-    stops = config["stations"] + config["bus_stops"]
+    stops = watched_stops(config)
     width = max((len(stop["name"]) for stop in stops), default=0)
     for stop in stops:
         due = [arrival for arrival in arrivals if arrival["stop_id"] == stop["id"]]
@@ -684,9 +697,7 @@ def build_report(config, run, lines, road_status, works, works_in_london, arriva
 
 def failed_report(config, run, summary):
     """When nothing could be fetched, say so, rather than leave an old report that looks current."""
-    started = datetime.fromisoformat(run["started_local"])
-    return (f"COMMUTE TO {config['hq_name'].upper()} ({config['hq_postcode']}): "
-            f"{started:%a %d %b %Y, %H:%M} ({run['period']})\n\n"
+    return (f"{report_heading(config, run)}\n\n"
             f"NO DATA: nothing could be fetched from TfL this run. Details are in automation.log.\n\n"
             f"{summary}\n")
 
@@ -827,11 +838,80 @@ def planned_calls(config):
     for road disruptions, and one per station and bus stop. docs/04_solution_design.md, "TfL calls per run".
     """
     return (sum(1 for setting in ("rail_lines", "bus_routes", "rail_operators") if config[setting])
-            + len(config["roads"]) + 1 + len(config["stations"]) + len(config["bus_stops"]))
+            + len(config["roads"]) + 1 + len(watched_stops(config)))
+
+
+def fetch_feeds(config, zone):
+    """Call every feed. Returns (results by feed name, names of feeds that failed).
+
+    An empty list in the config skips its feed. A feed that fails doesn't stop the others (NFR-03).
+    """
+    results, failed = {}, []
+    for name, setting, fetch in feeds_for(config, zone):
+        if setting and not config[setting]:
+            say(f"   {name}: none listed in the config ({setting}), so skipped")
+            continue
+        try:
+            results[name] = fetch()
+        except TflError as error:
+            failed.append(name)
+            print(f"   {name}: {error}. Carrying on with the other feeds")
+            logging.error(f"{name} failed: {error}")
+    return results, failed
+
+
+def apply_rules(results, config, now):
+    """Apply business rules 1 to 4 to what was fetched, with one log line per feed (EG_02 2.8).
+
+    Returns (lines, road status, nearby road works, every road work in London, arrivals kept).
+    """
+    lines = []
+    for name in LINE_FEEDS:
+        if name in results:
+            group = [apply_line_rules(line, config["good_statuses"], config["severe_statuses"])
+                     for line in results[name]]
+            disrupted = [f"{line['line_name']}: {line['status']}" for line in group if line["disrupted"]]
+            detail = f" ({', '.join(disrupted)})" if disrupted else ""
+            logging.info(f"{name}: {len(group)} checked, {len(disrupted)} disrupted{detail}")
+            lines += group
+
+    road_status = results.get("Road status", [])
+    if "Road status" in results:
+        logging.info("Road status: " + (", ".join(f"{road['road_name']} {road['status']}" for road in road_status)
+                                        or "none returned"))
+
+    works_in_london = results.get("Road disruptions", [])
+    works = nearby_road_works(works_in_london, now, config["road_radius_km"])
+    if "Road disruptions" in results:
+        logging.info(f"Road works: {len(works_in_london)} across London, {len(works)} within "
+                     f"{config['road_radius_km']:g} km, {sum(work['closes_road'] for work in works)} closing a road")
+
+    all_arrivals = results.get("Arrivals", [])
+    arrivals = arrivals_to_keep(all_arrivals, config["arrivals_window_minutes"], config["arrivals_per_direction"])
+    if "Arrivals" in results:
+        logging.info(f"Arrivals: {len(arrivals)} kept of {len(all_arrivals)} due")
+    return lines, road_status, works, works_in_london, arrivals
+
+
+def save_outputs(config, now, run_row, lines, road_status, works, arrivals, report):
+    """Save the history and the report. Returns False if a file couldn't be written (the run then fails)."""
+    retention_cutoff = (now - timedelta(days=config["retention_days"])).strftime("%Y%m%d-%H%M%S")
+    report_name = (Path(config["output_folder"]) / config["report_file"]).as_posix()
+    try:
+        added, removed = save_history(SCRIPT_FOLDER / config["history_folder"],
+                                      history_rows(run_row, lines, road_status, works, arrivals), retention_cutoff)
+        say(f"History updated: {len(HISTORY_COLUMNS)} files, {added} rows added, {removed} old rows removed")
+        write_report(SCRIPT_FOLDER / config["output_folder"] / config["report_file"], report)
+        say(f"Report written to {report_name}")
+        return True
+    except OutputError as error:
+        print(f"\nStopped: {error}")
+        logging.error(str(error))
+        return False
 
 
 def run_once(config):
-    """Fetch, apply the rules, report, save. Returns the exit code: 0 ok, 2 partial, 1 failed."""
+    """One run: fetch, apply the rules, report, save. Returns the exit code: 0 ok, 2 partial, 1 failed."""
     started = time.monotonic()
     warnings.clear()
     planned = planned_calls(config)
@@ -846,49 +926,14 @@ def run_once(config):
     print(f"Checking TfL for the journey to {config['hq_name']} (run {run['run_id']})")
     logging.info(f"Run started (run {run['run_id']}, {run['period']})")
 
-    results, failed = {}, []
-    for name, setting, fetch in feeds_for(config, zone):
-        if setting and not config[setting]:
-            print(f"   {name}: none listed in the config ({setting}), so skipped")
-            logging.info(f"{name}: none listed in the config ({setting}), so skipped")
-            continue
-        try:
-            results[name] = fetch()
-        except TflError as error:
-            failed.append(name)
-            print(f"   {name}: {error}. Carrying on with the other feeds")
-            logging.error(f"{name} failed: {error}")
-
-    # The rules, with one log line per feed saying how many were processed (EG_02 2.8).
-    lines = []
-    for name in LINE_FEEDS:
-        if name in results:
-            group = [apply_line_rules(line, config["good_statuses"], config["severe_statuses"])
-                     for line in results[name]]
-            disrupted = [f"{line['line_name']}: {line['status']}" for line in group if line["disrupted"]]
-            detail = f" ({', '.join(disrupted)})" if disrupted else ""
-            logging.info(f"{name}: {len(group)} checked, {len(disrupted)} disrupted{detail}")
-            lines += group
-    road_status = results.get("Road status", [])
-    if "Road status" in results:
-        logging.info("Road status: " + (", ".join(f"{road['road_name']} {road['status']}" for road in road_status)
-                                        or "none returned"))
-    works_in_london = results.get("Road disruptions", [])
-    works = nearby_road_works(works_in_london, now, config["road_radius_km"])
-    if "Road disruptions" in results:
-        logging.info(f"Road works: {len(works_in_london)} across London, {len(works)} within "
-                     f"{config['road_radius_km']:g} km, {sum(work['closes_road'] for work in works)} closing a road")
-    all_arrivals = results.get("Arrivals", [])
-    arrivals = arrivals_to_keep(all_arrivals, config["arrivals_window_minutes"], config["arrivals_per_direction"])
-    if "Arrivals" in results:
-        logging.info(f"Arrivals: {len(arrivals)} kept of {len(all_arrivals)} due")
+    results, failed = fetch_feeds(config, zone)
+    lines, road_status, works, works_in_london, arrivals = apply_rules(results, config, now)
 
     # Roads and stops are fetched one at a time and a failure there is only a warning, so with no
     # network every feed "succeeds" with nothing in it. What counts is whether TfL answered at all.
     got_data = calls["answered"] > 0
     if not got_data:
-        print("\nNothing could be fetched from TfL this run")
-        logging.error("Nothing could be fetched from TfL this run")
+        say("\nNothing could be fetched from TfL this run", logging.ERROR)
     status = "failed" if not got_data else "partial" if failed or warnings else "ok"
     duration = round(time.monotonic() - started, 1)
     summary = (f"Run: {status}, {calls['made']} calls, {calls['failed']} failed, {len(warnings)} warnings, "
@@ -908,25 +953,14 @@ def run_once(config):
         report = failed_report(config, run, summary)
 
     # Save. A failed run still gets its runs.csv row, so monitoring can see it.
-    retention_cutoff = (now - timedelta(days=config["retention_days"])).strftime("%Y%m%d-%H%M%S")
-    report_name = (Path(config["output_folder"]) / config["report_file"]).as_posix()
-    try:
-        added, removed = save_history(SCRIPT_FOLDER / config["history_folder"],
-                                      history_rows(run_row, lines, road_status, works, arrivals), retention_cutoff)
-        say(f"History updated: {len(HISTORY_COLUMNS)} files, {added} rows added, {removed} old rows removed")
-        write_report(SCRIPT_FOLDER / config["output_folder"] / config["report_file"], report)
-        say(f"Report written to {report_name}")
-    except OutputError as error:
-        print(f"\nStopped: {error}")
-        logging.error(str(error))
+    if not save_outputs(config, now, run_row, lines, road_status, works, arrivals, report):
         status = "failed"
 
     finish = (f"Run completed: {status}, {calls['made']} calls, {calls['failed']} failed, "
               f"{len(warnings)} warnings, {time.monotonic() - started:.1f} s")
-    log_at_level = {"ok": logging.info, "partial": logging.warning, "failed": logging.error}[status]
-    log_at_level(finish)
-    print(f"\n{finish}")
-    return {"ok": EXIT_OK, "partial": EXIT_PARTIAL, "failed": EXIT_FAILED}[status]
+    log_at_level = {"ok": logging.INFO, "partial": logging.WARNING, "failed": logging.ERROR}[status]
+    say(f"\n{finish}", log_at_level)
+    return EXIT_CODES[status]
 
 
 def describe_watch_list(config):
@@ -961,8 +995,7 @@ def run_main(arguments=None):
 
     minutes = options.every or config["run_every_minutes"]
     if minutes < 1:
-        print("Stopped: --every must be at least 1 minute")
-        logging.error("Stopped: --every must be at least 1 minute")
+        say("Stopped: --every must be at least 1 minute", logging.ERROR)
         return EXIT_FAILED
     print(f"Running every {minutes} minutes. Press Ctrl+C to stop.\n")
     logging.info(f"Running every {minutes} minutes")

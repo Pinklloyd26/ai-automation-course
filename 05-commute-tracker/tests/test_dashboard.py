@@ -112,14 +112,14 @@ def write_history(folder, tables):
 
 history_folder = work / "history"
 write_history(history_folder, HISTORY)
-history = ds.read_history(history_folder)
+history = ds.read_all_history(history_folder)
 
 # ----- Reading the files --------------------------------------------------------------------
-check("TC-30", "read_history reads all five files (with the UTF-8 marker) by name",
+check("TC-30", "read_all_history reads all five files (with the UTF-8 marker) by name",
       sorted(history) == ["arrivals", "line_status", "road_disruptions", "road_status", "runs"]
       and len(history["runs"]) == 3 and "run_id" in history["runs"][0])
 check("TC-30", "A missing history folder reads as empty, not an error",
-      all(rows == [] for rows in ds.read_history(work / "nowhere").values()))
+      all(rows == [] for rows in ds.read_all_history(work / "nowhere").values()))
 
 # ----- Now page -----------------------------------------------------------------------------
 data = ds.build_dashboard(history, CONFIG, NOW, "7d", "all")
@@ -128,9 +128,10 @@ check("TC-30", "Now: the latest run is shown (11:00), 60 minutes old, status par
       now["run_id"] == R2 and now["minutes_since"] == 60 and now["status"] == "partial")
 check("TC-30", "Now: counts 1 disrupted, 0 severe, 2 lines, 2 works, 1 closure",
       now["counts"] == {"disrupted": 1, "severe": 0, "lines": 2, "works": 2, "closures": 1})
-check("TC-30", "Now: problem lines first (Central before Bakerloo), with line id and reason",
+check("TC-30", "Now: problem lines first (Central before Bakerloo), with line id, reason and status level",
       [l["name"] for l in now["lines"]] == ["Central", "Bakerloo"] and now["lines"][0]["id"] == "central"
-      and now["lines"][0]["reason"] == "Train cancellations")
+      and now["lines"][0]["reason"] == "Train cancellations"
+      and [l["level"] for l in now["lines"]] == ["warning", "good"])
 check("TC-30", "Now: works nearest first, with map position",
       [w["distance_km"] for w in now["works"]] == [1.0, 2.5] and now["works"][0]["lat"] == 51.53)
 check("TC-30", "Now: stops in config order (station first), with ids and expected times",
@@ -202,7 +203,7 @@ check("TC-30", "Health: average run time 14.0 s; problem runs newest first",
       health["avg_duration"] == 14.0 and [p["status"] for p in health["problems"]] == ["partial", "failed"])
 
 # ----- No history yet -----------------------------------------------------------------------
-empty = ds.build_dashboard(ds.read_history(work / "nowhere"), CONFIG, NOW)
+empty = ds.build_dashboard(ds.read_all_history(work / "nowhere"), CONFIG, NOW)
 check("TC-30", "No history yet: the page data still builds (no latest run, no averages)",
       empty["now"] is None and empty["waits"]["overall"] is None and empty["health"]["runs"] == 0)
 check("TC-30", "Whole dashboard turns into JSON", isinstance(json.dumps(data), str))

@@ -15,7 +15,7 @@ street map underneath (D-40). The owner's review led to the pages being redesign
 | Source | Used for |
 |---|---|
 | `output/history/*.csv` (the five history files) | Every page. Read on each request; never changed |
-| The latest run in `runs.csv` and its rows | Now page and the live map's colours, warnings and departures |
+| The latest run in `runs.csv` and its rows | Your commute page and the live map's colours, warnings and departures |
 | `output/map_geometry.json` | The map's line shapes and stop positions. Fetched from TfL the first time (about 40 calls, spaced over about a minute), then reused for 30 days. `--refresh-map` fetches it again |
 
 The figures are worked out in Python (`build_dashboard()`), so they can be tested without a browser.
@@ -38,13 +38,13 @@ The figures are worked out in Python (`build_dashboard()`), so they can be teste
 
 Pages 3 to 6 share one row of filters at the top: **date range** (today, last 7 days, last 30 days, all
 90 days) and **period** (all day, AM peak, PM peak, off-peak, weekend). The choice is remembered in the
-browser. The Now page and the live map always show the latest run.
+browser. The Your commute page and the live map always show the latest run.
 
 ## Pages
 
 | Page | Shows | Answers |
 |---|---|---|
-| **1. Now** | Tiles: lines with problems, severe problems, road works within the radius, latest check. Each tile is a link to the detail ("Go to it →" scrolls to the severe line and highlights it). Problem lines with TfL's reason and "Show on the map →"; the rest as "running normally". Main roads and the nearest works. Next departures at every watched station and stop, counting down live | Can I get in right now? |
+| **1. Your commute** (D-44; was "Now") | A street map of the area round HQ with the watched lines in their own colours, the watched stations and HQ labelled, road works marked and a "Nearby services" row (point at one to pick out its line; click to open it on the live map). Line disruptions: each problem line with a badge (SEVERE, MINOR, DIVERSION when TfL's reason mentions one), TfL's reason and "View map →"; the rest as "N services running normally". Next departures in columns, one per watched station and stop, counting down live. Roads and works: the A40 and A406 ratings and the nearest works with distance and impact | Can I get in right now? |
 | **2. Live map** | A street map (OpenStreetMap, D-40) of the wider area around HQ, with TfL's own line shapes on top: every rail line in grey for context; watched lines and bus routes coloured by their latest status, with moving dots (fast = good, slow = problems; a severe line flashes instead). Flashing pins at road works (red if the road is closed). Watched stations and stops with a warning badge if a line through them has problems; hover for the next departures. A box on the map gives the A40 and A406 ratings (TfL has no shape for them). Side panel: lines (click to zoom to one), what to show (bus routes, other lines, works, every station), National Rail, departures counting down live, and a key. Drag to move, scroll, double-click or +/− to zoom | What's happening around HQ, at a glance? |
 | **3. Lines** | A sentence: how many lines had problems, and which, "in 4 of 9 checks, usually Severe Delays". One strip per line: coloured blocks over time (good, problems, severe, no check), with the same summary in words beside it. A table: for each line with problems, how many checks found one in the AM peak, off-peak, PM peak and at weekends | Which lines let me down, and when? |
 | **4. Buses and waits** | A sentence: the typical wait across your stops. A card per stop: each service ("226 to Golders Green") with its typical wait, and a bar from the shortest to the longest wait seen. Column chart: typical wait by time of day | If I go to the stop now, how long will I wait? |
@@ -52,8 +52,10 @@ browser. The Now page and the live map always show the latest run.
 | **6. Data health** | Tiles: runs, % fully ok, average run time, most calls in one run (of 20). Column chart: runs per hour against the expected 4. Table: every partial or failed run | Is the automation working? |
 
 Every page has the footer **"Powered by TfL Open Data. Advisory only: check TfL before you travel."**
-(NFR-10, risk R-05). The header on every page shows the latest check's time. It turns red with a warning
-when the check is over 30 minutes old: the monitor has probably stopped.
+(NFR-10, risk R-05). The header on every page (D-44) shows the page title, "Park Royal, London", three
+figures (lines affected out of those watched, severe disruptions, road works within the radius; each a link to
+the detail) and the latest check's time with a LIVE marker. The marker turns red and says STALE when the check
+is over 30 minutes old: the monitor has probably stopped. A sidebar on the left lists the six pages.
 
 ## Design rules
 
@@ -61,8 +63,13 @@ when the check is over 30 minutes old: the monitor has probably stopped.
   TfL's own wording, e.g. "Minor Delays".
 - **One question per page.** Every chart has a hover tooltip and a "Show table" button with the same figures.
 - **Words first.** Each page opens with a sentence that answers its question, then the picture.
-- **Light and dark mode.** Follows Windows, with a button to switch. In dark mode the street map is inverted
-  and dimmed.
+- **Dark green by default, light on request (D-44).** The Theme button in the sidebar switches to a light
+  version and the browser remembers the choice. In dark mode the street map is inverted and tinted green.
+  Headings use a serif italic (Windows' Palatino Linotype, or Georgia); no fonts or pictures come from other
+  websites.
+- **Line colours (D-44).** On the Your commute page each line has a colour close to TfL's (Central red,
+  Bakerloo brown and so on), approximate rather than official, and a plain coloured ring rather than TfL's
+  roundel, which is a trade mark. Status still comes from the badge and its words, not the line colour.
 - **The map's moving dots are decoration, not vehicles.** The key says so. Positions of real trains and
   buses aren't part of this design.
 - **Street map (D-40).** OpenStreetMap's standard tiles, loaded by the browser from `tile.openstreetmap.org` (only

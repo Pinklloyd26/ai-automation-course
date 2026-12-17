@@ -50,8 +50,9 @@ python dashboard/dashboard_server.py       # the dashboard: opens http://127.0.0
 
 Leave about a minute between runs you start by hand: TfL limits back-to-back calls from users without a key.
 
-**The dashboard** runs in its own window while the monitor runs in another. It has six pages: Now, Live map,
-Lines, Buses and waits, Roads and Data health, and it picks up new runs by itself every minute. The first time,
+**The dashboard** runs in its own window while the monitor runs in another. It has six pages: Your commute,
+Live map, Lines, Buses and waits, Roads and Data health, and it picks up new runs by itself every minute. It
+opens in dark green; the Theme button in the sidebar switches to light. The first time,
 it spends about a minute fetching the shapes of the lines for the map from TfL, then reuses them for 30 days.
 Options: `--port 8800`, `--no-browser`, `--refresh-map` (fetch the map shapes again), `--config`. Details:
 [dashboard specification](docs/15_dashboard_specification.md).
